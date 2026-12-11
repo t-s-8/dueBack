@@ -2,7 +2,7 @@ import { listAllRefunds, setSellerBankReference } from '@/lib/server-refunds';
 
 export async function GET() {
   return Response.json(
-    { ok: true, refunds: listAllRefunds() },
+    { ok: true, refunds: await listAllRefunds() },
     { headers: { 'Cache-Control': 'no-store' } }
   );
 }
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, message: 'Please enter a bank reference (UTR or RRN).' }, { status: 400 });
   }
 
-  const result = setSellerBankReference(orderId, bankReference);
+  const result = await setSellerBankReference(orderId, bankReference);
   if (!result.ok) {
     return Response.json({ ok: false, message: result.message }, { status: 404 });
   }

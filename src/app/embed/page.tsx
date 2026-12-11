@@ -22,7 +22,7 @@ async function EmbedStatusCard({
     );
   }
 
-  const verification = verifySessionToken(token);
+  const verification = await verifySessionToken(token);
   if (!verification.valid) {
     return (
       <div className="space-y-2">
@@ -32,7 +32,7 @@ async function EmbedStatusCard({
     );
   }
 
-  const refund = getRefundByOrderId(verification.orderId) ?? null;
+  const refund = (await getRefundByOrderId(verification.orderId)) ?? null;
 
   return (
     <EmbedClient

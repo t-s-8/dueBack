@@ -25,7 +25,7 @@ function extractApiKey(request: Request): string | null {
 }
 
 function getEnvApiKeys(): string[] {
-  return [process.env.DEMO_API_KEY, process.env.REFUNDOS_SECRET]
+  return [process.env.DEMO_API_KEY, process.env.DUEBACK_SECRET, process.env.REFUNDOS_SECRET]
     .map((v) => v?.trim())
     .filter((v): v is string => Boolean(v));
 }

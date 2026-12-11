@@ -7,12 +7,12 @@ export async function GET(request: Request) {
     return Response.json({ ok: false, reason: 'Missing session token.' }, { status: 400 });
   }
 
-  const verification = verifySessionToken(token);
+  const verification = await verifySessionToken(token);
   if (!verification.valid) {
     return Response.json({ ok: false, reason: verification.reason }, { status: 401 });
   }
 
-  const refund = getRefundByOrderId(verification.orderId) ?? null;
+  const refund = (await getRefundByOrderId(verification.orderId)) ?? null;
   return Response.json(
     { ok: true, orderId: verification.orderId, refund },
     { headers: { 'Cache-Control': 'no-store' } }

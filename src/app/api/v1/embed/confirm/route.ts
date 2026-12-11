@@ -20,12 +20,12 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, message: 'Please paste your bank SMS or UTR.' }, { status: 400 });
   }
 
-  const verification = verifySessionToken(token);
+  const verification = await verifySessionToken(token);
   if (!verification.valid) {
     return Response.json({ ok: false, message: verification.reason }, { status: 401 });
   }
 
-  const result = confirmCustomerCreditProof(verification.orderId, input);
+  const result = await confirmCustomerCreditProof(verification.orderId, input);
   return Response.json(
     {
       ok: result.ok,
