@@ -9,11 +9,11 @@ import {
   PARTY_META,
   type BreakType,
   type RefundCase,
-} from './refundos-engine';
+} from './dueback-engine';
 
-const STORAGE_KEY = 'refundos-cases-v1';
+const STORAGE_KEY = 'dueback-cases-v1';
 
-interface RefundOSContextValue {
+interface DuebackContextValue {
   cases: RefundCase[];
   hydrated: boolean;
   sendEscalation: (caseId: string) => void;
@@ -36,7 +36,7 @@ interface RefundOSContextValue {
   resetDemoData: () => void;
 }
 
-const RefundOSContext = createContext<RefundOSContextValue | null>(null);
+const DuebackContext = createContext<DuebackContextValue | null>(null);
 
 function nowIstLabel(): string {
   const d = new Date();
@@ -47,7 +47,7 @@ function nowIstLabel(): string {
   return `${day} ${month}, ${hh}:${mm} IST`;
 }
 
-export function RefundOSProvider({ children }: { children: ReactNode }) {
+export function DuebackProvider({ children }: { children: ReactNode }) {
   const [cases, setCases] = useState<RefundCase[]>(() => createInitialCases());
   const [hydrated, setHydrated] = useState(false);
 
@@ -443,7 +443,7 @@ export function RefundOSProvider({ children }: { children: ReactNode }) {
           requiredAttachments: ['Order cancellation record', 'Customer bank evidence'],
           deadlineLabel: `${rule.deadlineHours} hours SLA upon dispatch`,
         },
-        plainLanguageSummary: `${rule.contradiction} RefundOS has assembled the dossier for ${PARTY_META[rule.holdingParty].label} with a ${rule.deadlineHours}-hour escalation deadline.`,
+        plainLanguageSummary: `${rule.contradiction} Dueback has assembled the dossier for ${PARTY_META[rule.holdingParty].label} with a ${rule.deadlineHours}-hour escalation deadline.`,
         eventLog: [
           {
             id: `LOG-${Date.now()}`,
@@ -511,7 +511,7 @@ export function RefundOSProvider({ children }: { children: ReactNode }) {
           JSON.stringify(
             {
               exportedAt: new Date().toISOString(),
-              system: 'RefundOS Clearinghouse Audit Export (Demo)',
+              system: 'Dueback Clearinghouse Audit Export (Demo)',
               note: 'Gateway & bank events are simulated and labelled.',
               data: payload,
             },
@@ -524,7 +524,7 @@ export function RefundOSProvider({ children }: { children: ReactNode }) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = caseId ? `refundos-audit-${caseId}.json` : 'refundos-operations-audit.json';
+      a.download = caseId ? `dueback-audit-${caseId}.json` : 'dueback-operations-audit.json';
       a.click();
       URL.revokeObjectURL(url);
     },
@@ -537,7 +537,7 @@ export function RefundOSProvider({ children }: { children: ReactNode }) {
   }, [persist]);
 
   return (
-    <RefundOSContext.Provider
+    <DuebackContext.Provider
       value={{
         cases,
         hydrated,
@@ -551,14 +551,14 @@ export function RefundOSProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-    </RefundOSContext.Provider>
+    </DuebackContext.Provider>
   );
 }
 
-export function useRefundOS() {
-  const ctx = useContext(RefundOSContext);
+export function useDueback() {
+  const ctx = useContext(DuebackContext);
   if (!ctx) {
-    throw new Error('useRefundOS must be used inside <RefundOSProvider>');
+    throw new Error('useDueback must be used inside <DuebackProvider>');
   }
   return ctx;
 }

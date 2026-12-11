@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { RefundOSMark, IconArrowUpRight } from './icons';
+import { DuebackMark, IconArrowUpRight } from './icons';
 
 export function SiteFooter() {
   return (
@@ -8,15 +8,15 @@ export function SiteFooter() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 pb-16 border-b border-[var(--line-on-dark)]">
           <div className="lg:col-span-6 space-y-5">
             <div className="flex items-center gap-3">
-              <RefundOSMark size={30} className="text-[var(--ink-on-dark)]" />
+              <DuebackMark size={30} className="text-[var(--ink-on-dark)]" />
               <span className="font-serif text-3xl tracking-[-0.02em]">
-                Refund<span className="italic">OS</span>
+                Due<span className="italic">back</span>
               </span>
             </div>
             <p className="font-serif text-3xl sm:text-4xl leading-[1.08] tracking-[-0.02em] max-w-md">
               Existing tools track refunds.{' '}
               <span className="italic text-[var(--ink-on-dark-2)]">
-                RefundOS resolves them and proves it.
+                Dueback resolves them and proves it.
               </span>
             </p>
             <p className="text-sm text-[var(--ink-on-dark-2)] max-w-md leading-relaxed">
@@ -76,7 +76,7 @@ export function SiteFooter() {
 
         <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs font-mono text-[var(--ink-on-dark-3)]">
           <span>
-            RefundOS · Deterministic Case Engine · Gateway & bank rails simulated for demo
+            Dueback · Deterministic Case Engine · Gateway & bank rails simulated for demo
           </span>
           <span>
             No money movement · No custody · Append-only audit trail

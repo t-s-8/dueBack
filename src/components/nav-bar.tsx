@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { RefundOSMark, IconArrowUpRight } from './icons';
+import { DuebackMark, IconArrowUpRight } from './icons';
 import { RollText } from '@/motion/text';
 
 const NAV_LINKS = [
@@ -39,10 +39,10 @@ export function NavBar() {
           className="flex items-center gap-2.5 text-[var(--ink)] group"
         >
           <span className="transition-transform duration-300 group-hover:-rotate-6">
-            <RefundOSMark size={26} />
+            <DuebackMark size={26} />
           </span>
           <span className="font-serif text-[22px] tracking-[-0.02em] leading-none">
-            Refund<span className="italic">OS</span>
+            Due<span className="italic">back</span>
           </span>
         </Link>
 

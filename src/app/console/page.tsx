@@ -22,8 +22,8 @@ import {
   PARTY_META,
   STATUS_LABELS,
   type BreakType,
-} from '@/lib/refundos-engine';
-import { useRefundOS } from '@/lib/refundos-store';
+} from '@/lib/dueback-engine';
+import { useDueback } from '@/lib/dueback-store';
 
 type QueueFilter = 'all' | BreakType | 'overdue' | 'resolved';
 
@@ -35,7 +35,7 @@ export default function ConsolePage() {
     toggleOverdueDemo,
     exportAuditTrail,
     resetDemoData,
-  } = useRefundOS();
+  } = useDueback();
 
   const [tab, setTab] = useState<'agent' | 'operations'>('agent');
   const [filter, setFilter] = useState<QueueFilter>('all');
@@ -388,7 +388,7 @@ export default function ConsolePage() {
                         Close Loop on Confirmed Credit
                       </span>
                       <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-                        RefundOS closes a case only when a valid 12–22 character NPCI UTR/RRN is
+                        Dueback closes a case only when a valid 12–22 character NPCI UTR/RRN is
                         confirmed at the issuing bank.
                       </p>
                       <input

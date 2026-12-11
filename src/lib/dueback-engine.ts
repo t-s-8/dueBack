@@ -1,5 +1,5 @@
 /*
- * RefundOS Deterministic Case & Rules Engine
+ * Dueback Deterministic Case & Rules Engine
  *
  * Principle (§8 of Project Brief):
  * "Deterministic. Rules and reference matching decide whether money is owed and who holds it.

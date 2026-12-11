@@ -6,7 +6,7 @@ import { SmoothScroll } from '@/motion/smooth-scroll';
 import { Reveals } from '@/motion/reveal';
 import { PageTransition } from '@/motion/page-transition';
 import { IntroSeal } from '@/components/intro-seal';
-import { RefundOSProvider } from '@/lib/refundos-store';
+import { DuebackProvider } from '@/lib/dueback-store';
 
 const displayFont = Instrument_Serif({
   weight: '400',
@@ -29,7 +29,7 @@ const monoFont = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'RefundOS — Refund Resolution Layer for Marketplaces & Large Sellers',
+  title: 'Dueback — Refund Resolution Layer for Marketplaces & Large Sellers',
   description:
     'Consolidates order, seller, payment gateway, acquiring bank, and issuing bank records into one verified case file. Detects the break, escalates with a deadline, and tracks to confirmed credit.',
 };
@@ -51,13 +51,13 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <script dangerouslySetInnerHTML={{ __html: introGateScript }} />
       </head>
       <body className="min-h-screen antialiased ledger-desk">
-        <RefundOSProvider>
+        <DuebackProvider>
           <SmoothScroll />
           <IntroSeal />
           <PageTransition labels={ROUTE_LABELS} />
           {children}
           <Reveals />
-        </RefundOSProvider>
+        </DuebackProvider>
       </body>
     </html>
   );

@@ -1,4 +1,4 @@
-export const INTRO_KEY = 'refundos-intro-seen';
+export const INTRO_KEY = 'dueback-intro-seen';
 
 export const introGateScript = `(function(){var d=document.documentElement;d.classList.add('js');try{var q=location.search.indexOf('shot=')>-1;var r=matchMedia('(prefers-reduced-motion: reduce)').matches;d.dataset.intro=(q||r)?'none':(sessionStorage.getItem('${INTRO_KEY}')?'short':'long')}catch(e){d.dataset.intro='none'}setTimeout(function(){d.classList.add('motion-fallback')},6000)})();`;
 

@@ -18,11 +18,11 @@ import {
   PARTY_META,
   STATUS_LABELS,
   type BreakType,
-} from '@/lib/refundos-engine';
-import { useRefundOS } from '@/lib/refundos-store';
+} from '@/lib/dueback-engine';
+import { useDueback } from '@/lib/dueback-store';
 
 export default function CustomerPage() {
-  const { cases, addCustomerEvidence, createCustomerCase } = useRefundOS();
+  const { cases, addCustomerEvidence, createCustomerCase } = useDueback();
   const [selectedId, setSelectedId] = useState<string>('RF-2026-4999');
   const [evidenceText, setEvidenceText] = useState('');
   const [evidenceMsg, setEvidenceMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -378,7 +378,7 @@ export default function CustomerPage() {
                   </div>
                   <p className="text-xs text-[var(--ink-2)] leading-relaxed">
                     Paste a bank statement line or SMS. If a valid 12–22 character credit UTR
-                    matching {formatInr(activeCase.amountInr)} is detected, RefundOS closes the case
+                    matching {formatInr(activeCase.amountInr)} is detected, Dueback closes the case
                     with proof.
                   </p>
 

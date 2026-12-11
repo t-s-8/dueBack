@@ -1,7 +1,7 @@
 import type { SVGProps } from 'react';
 
 /*
- * RefundOS custom SVG icon set — drawn in one archival clearinghouse hand.
+ * Dueback custom SVG icon set — drawn in one archival clearinghouse hand.
  * 24×24 grid · 1.4px stroke · round caps/joins · currentColor · characterful open gaps & off-register washes.
  * Zero external icon libraries.
  */
@@ -21,8 +21,8 @@ const base = (size = 20, rest: SVGProps<SVGSVGElement>) => ({
   ...rest,
 });
 
-/** RefundOS engraved mark: five-party hairline folio with a central alignment notch. */
-export function RefundOSMark({ size = 28, className }: { size?: number; className?: string }) {
+/** Dueback engraved mark: five-party hairline folio with a central alignment notch. */
+export function DuebackMark({ size = 28, className }: { size?: number; className?: string }) {
   return (
     <svg
       width={size}

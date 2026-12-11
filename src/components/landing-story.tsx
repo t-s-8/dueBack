@@ -29,8 +29,8 @@ import {
   PARTY_META,
   STATUS_LABELS,
   type BreakType,
-} from '@/lib/refundos-engine';
-import { useRefundOS } from '@/lib/refundos-store';
+} from '@/lib/dueback-engine';
+import { useDueback } from '@/lib/dueback-store';
 
 const CHAPTER_NAV = [
   { id: 'hero', code: '01', label: 'Folio' },
@@ -42,7 +42,7 @@ const CHAPTER_NAV = [
 ];
 
 export function LandingStory() {
-  const { cases, addCustomerEvidence, sendEscalation, resetDemoData } = useRefundOS();
+  const { cases, addCustomerEvidence, sendEscalation, resetDemoData } = useDueback();
   const flagship = cases.find((c) => c.id === 'RF-2026-4999') ?? cases[0];
 
   const [selectedBreak, setSelectedBreak] = useState<BreakType>('paid_not_credited');
@@ -243,7 +243,7 @@ export function LandingStory() {
             <div ref={heroSubRef} className="space-y-7">
               <p className="text-[17px] sm:text-[18px] leading-[1.58] text-[var(--ink-2)] max-w-[48ch]">
                 When a refund stalls between five ledgers, each party checks only its own books and
-                tells the customer the money is not with them. RefundOS assembles one verified case
+                tells the customer the money is not with them. Dueback assembles one verified case
                 file, pins the exact break, and escalates with a deadline.
               </p>
 
@@ -537,7 +537,7 @@ export function LandingStory() {
                 <div className="flex items-center gap-3 text-sm text-[var(--ink-on-dark)]">
                   <IconBreak size={18} className="text-[#E69385] shrink-0" />
                   <span>
-                    RefundOS aligns all five ledgers on one timeline so the gap between Acquiring
+                    Dueback aligns all five ledgers on one timeline so the gap between Acquiring
                     Bank and Issuing Bank cannot hide behind partial truths.
                   </span>
                 </div>
@@ -606,7 +606,7 @@ export function LandingStory() {
               as="h2"
               className="font-serif text-4xl sm:text-5xl lg:text-6xl leading-[1.04] tracking-[-0.025em] text-[var(--ink)]"
             >
-              Initiated, processed, and credited are three separate states. RefundOS never merges
+              Initiated, processed, and credited are three separate states. Dueback never merges
               them.
             </FillText>
             <p className="text-base sm:text-lg text-[var(--ink-2)] max-w-[58ch] leading-relaxed">
@@ -1018,7 +1018,7 @@ export function LandingStory() {
               </h2>
               <p className="text-sm font-mono text-[var(--ink-3)]">
                 Source: {BRIEF_FACTS.nchSource} ({BRIEF_FACTS.nchWindow}). Measures official
-                grievance volume, not RefundOS addressable market.
+                grievance volume, not Dueback addressable market.
               </p>
             </div>
             <div className="lg:col-span-5 grid grid-cols-3 gap-4">
