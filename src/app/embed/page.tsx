@@ -5,9 +5,13 @@ import { formatInr } from '@/lib/dueback-engine';
 async function EmbedStatusCard({
   searchParams,
 }: {
-  searchParams: Promise<{ token?: string }>;
+  searchParams: Promise<{ token?: string; accent?: string }>;
 }) {
-  const { token } = await searchParams;
+  const { token, accent } = await searchParams;
+  const validAccent =
+    typeof accent === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(accent.trim())
+      ? accent.trim()
+      : undefined;
 
   const verification = token
     ? verifySessionToken(token)
@@ -39,7 +43,10 @@ async function EmbedStatusCard({
 
   return (
     <>
-      <div className="flex items-start justify-between gap-4">
+      <div
+        className="flex items-start justify-between gap-4"
+        style={validAccent ? { borderLeft: `3px solid ${validAccent}`, paddingLeft: '12px' } : undefined}
+      >
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
             Order ID
@@ -105,7 +112,7 @@ async function EmbedStatusCard({
 export default function EmbedPage({
   searchParams,
 }: {
-  searchParams: Promise<{ token?: string }>;
+  searchParams: Promise<{ token?: string; accent?: string }>;
 }) {
   return (
     <main className="min-h-screen flex items-center justify-center p-6">

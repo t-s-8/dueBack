@@ -1,3 +1,0 @@
-module.exports=[87285,a=>{"use strict";let b=(0,a.i(9268).registerClientReference)(function(){throw Error("Attempted to call the default export of [project]/examples/shopkart/src/app/page.tsx from the server, but it's on the client. It's not possible to invoke a client function from the server, it can only be rendered as a Component or passed to props of a Client Component.")},"[project]/examples/shopkart/src/app/page.tsx","default");a.s(["default",0,b])},73015,a=>{"use strict";var b=a.i(87285);a.n(b)},78238,function(a){a.n(a.i(73015))}];
-
-//# sourceMappingURL=examples_shopkart_src_app_page_tsx_0uozj3d7_hsjs._.js.map
