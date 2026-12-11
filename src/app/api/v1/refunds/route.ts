@@ -1,46 +1,104 @@
-import { upsertRefund, verifyBearerAuth } from '@/lib/server-refunds';
+import { applyEvidence, confirmCredit, isValidBankUtr } from '@/lib/dueback-engine';
+import { authenticateMarketplace } from '@/server/auth';
+import { createCaseOrReplay, defaultCounterparties, mutateCase } from '@/server/case-service';
+import { getMarketplaceNow } from '@/server/clock';
+import { corsOptionsResponse, handleRouteError, parseJson } from '@/server/http';
+import { getRepos } from '@/server/repos';
+import { LegacyRefundBodySchema } from '@/server/schemas';
 
+export async function OPTIONS(request: Request) {
+  return corsOptionsResponse(request);
+}
+
+/**
+ * Legacy ShopKart compatibility endpoint migrated onto repository + pure engine.
+ */
 export async function POST(request: Request) {
-  const authError = verifyBearerAuth(request);
-  if (authError) return authError;
-
-  let body: unknown;
   try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: 'Invalid JSON body.' }, { status: 400 });
-  }
+    const repos = getRepos();
+    const marketplace = await authenticateMarketplace(request, repos);
+    const body = await parseJson(request, LegacyRefundBodySchema);
 
-  if (!body || typeof body !== 'object') {
-    return Response.json({ error: 'Request body must be a JSON object.' }, { status: 400 });
-  }
+    const cleanOrderId = body.orderId.trim().toUpperCase();
+    const now = getMarketplaceNow(marketplace);
+    const cleanRef = body.bankReference?.trim();
 
-  const { orderId, amount, status, bankReference } = body as Record<string, unknown>;
+    await repos.orders.upsert({
+      id: cleanOrderId,
+      marketplaceId: marketplace.id,
+      customerId: `CUST-${cleanOrderId}`,
+      customerName: 'ShopKart Customer',
+      sellerId: 'SELL-SHOPKART',
+      sellerName: marketplace.name,
+      productId: `PROD-${cleanOrderId}`,
+      itemName: `Order ${cleanOrderId}`,
+      amountInr: Math.round(body.amount),
+      paymentMethod: 'upi',
+      status: 'refund_initiated',
+      placedAt: now.toISOString(),
+    });
 
-  if (typeof orderId !== 'string' || !orderId.trim()) {
-    return Response.json({ error: 'orderId must be a non-empty string.' }, { status: 400 });
-  }
-  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) {
-    return Response.json({ error: 'amount must be a positive number.' }, { status: 400 });
-  }
-  if (typeof status !== 'string' || !status.trim()) {
-    return Response.json({ error: 'status must be a non-empty string.' }, { status: 400 });
-  }
+    const { case: initialCase, created } = await createCaseOrReplay(repos, marketplace, {
+      orderId: cleanOrderId,
+      marketplaceId: marketplace.id,
+      customerId: `CUST-${cleanOrderId}`,
+      customerName: 'ShopKart Customer',
+      sellerId: 'SELL-SHOPKART',
+      sellerName: marketplace.name,
+      productId: `PROD-${cleanOrderId}`,
+      itemName: `Order ${cleanOrderId}`,
+      amountInr: Math.round(body.amount),
+      paymentMethod: 'upi',
+      reasonCode: 'not_received',
+      phase: 'refund',
+      breakType: cleanRef && !isValidBankUtr(cleanRef) ? 'paid_not_credited' : 'none',
+      counterparties: defaultCounterparties(marketplace, marketplace.name),
+    });
 
-  const result = upsertRefund({
-    orderId,
-    amount,
-    status,
-    bankReference: typeof bankReference === 'string' ? bankReference : undefined,
-  });
+    let activeCase = initialCase;
+    if (cleanRef && activeCase.status !== 'resolved') {
+      activeCase = await mutateCase(repos, marketplace, activeCase.id, activeCase.version, (cur, t) => {
+        if (isValidBankUtr(cleanRef)) {
+          const confirmed = confirmCredit(cur, { utr: cleanRef, actor: 'gateway_mock' }, t);
+          if (confirmed.ok) {
+            return { nextCase: confirmed.case, events: confirmed.events };
+          }
+        }
+        const evOutcome = applyEvidence(
+          cur,
+          {
+            type: 'bank_sms',
+            sourceLabel: 'Legacy Refund Webhook',
+            extractedRef: cleanRef,
+            extractedAmountInr: Math.round(body.amount),
+            direction: 'unknown',
+          },
+          t
+        );
+        return { nextCase: evOutcome.case, events: evOutcome.events };
+      });
+    }
 
-  return Response.json(
-    {
-      ok: true,
-      updated: result.updated,
-      refund: result.refund,
-      totalInMemory: result.totalInMemory,
-    },
-    { status: result.updated ? 200 : 201 }
-  );
+    const allCases = await repos.cases.list({ marketplaceId: marketplace.id });
+
+    return Response.json(
+      {
+        ok: true,
+        updated: !created,
+        refund: {
+          id: activeCase.id,
+          orderId: activeCase.orderId,
+          amount: activeCase.amountInr,
+          status: body.status.trim(),
+          ...(cleanRef ? { bankReference: cleanRef } : {}),
+          createdAt: activeCase.createdAt,
+          updatedAt: activeCase.updatedAt,
+        },
+        totalInMemory: allCases.length,
+      },
+      { status: created ? 201 : 200 }
+    );
+  } catch (err) {
+    return handleRouteError(err);
+  }
 }
