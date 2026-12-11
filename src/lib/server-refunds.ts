@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { verifyCreditProofAgainstRefund } from './dueback-engine';
 
 export interface InMemoryRefund {
   id: string;
@@ -6,6 +7,12 @@ export interface InMemoryRefund {
   amount: number;
   status: string;
   bankReference?: string;
+  creditUtr?: string;
+  creditNote?: string;
+  cancelledAt: string;
+  initiatedAt: string;
+  referenceAddedAt?: string;
+  creditConfirmedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -26,10 +33,11 @@ export function upsertRefund(input: {
   const now = new Date().toISOString();
   const existing = refundsMap.get(key);
 
-  const cleanRef =
+  const incomingRef =
     typeof input.bankReference === 'string' && input.bankReference.trim()
       ? input.bankReference.trim()
-      : existing?.bankReference;
+      : undefined;
+  const cleanRef = incomingRef ?? existing?.bankReference;
 
   if (existing) {
     const updatedRecord: InMemoryRefund = {
@@ -37,6 +45,7 @@ export function upsertRefund(input: {
       amount: input.amount,
       status: input.status.trim(),
       bankReference: cleanRef,
+      referenceAddedAt: cleanRef ? (existing.referenceAddedAt ?? now) : existing.referenceAddedAt,
       updatedAt: now,
     };
     refundsMap.set(key, updatedRecord);
@@ -49,6 +58,9 @@ export function upsertRefund(input: {
     amount: input.amount,
     status: input.status.trim(),
     bankReference: cleanRef,
+    cancelledAt: now,
+    initiatedAt: now,
+    referenceAddedAt: cleanRef ? now : undefined,
     createdAt: now,
     updatedAt: now,
   };
@@ -58,6 +70,76 @@ export function upsertRefund(input: {
 
 export function getRefundByOrderId(orderId: string): InMemoryRefund | undefined {
   return refundsMap.get(orderId.trim());
+}
+
+export function listAllRefunds(): InMemoryRefund[] {
+  return Array.from(refundsMap.values()).sort((a, b) =>
+    b.updatedAt.localeCompare(a.updatedAt)
+  );
+}
+
+export function setSellerBankReference(
+  orderId: string,
+  bankReference: string
+): { ok: true; refund: InMemoryRefund } | { ok: false; message: string } {
+  const existing = refundsMap.get(orderId.trim());
+  if (!existing) {
+    return { ok: false, message: `Order ${orderId} not found.` };
+  }
+  const cleanRef = bankReference.trim();
+  if (!cleanRef) {
+    return { ok: false, message: 'Please enter a bank reference (UTR or RRN).' };
+  }
+  const now = new Date().toISOString();
+  const updated: InMemoryRefund = {
+    ...existing,
+    bankReference: cleanRef,
+    status: existing.creditConfirmedAt ? 'credit_confirmed' : 'claimed',
+    referenceAddedAt: existing.referenceAddedAt ?? now,
+    updatedAt: now,
+  };
+  refundsMap.set(existing.orderId, updated);
+  return { ok: true, refund: updated };
+}
+
+export function confirmCustomerCreditProof(
+  orderId: string,
+  rawInput: string
+): { ok: true; message: string; refund: InMemoryRefund } | { ok: false; message: string; refund?: InMemoryRefund } {
+  const existing = refundsMap.get(orderId.trim());
+  if (!existing) {
+    return { ok: false, message: `Order ${orderId} not found.` };
+  }
+
+  const check = verifyCreditProofAgainstRefund({
+    rawInput,
+    sellerReference: existing.bankReference,
+    expectedAmount: existing.amount,
+  });
+
+  if (!check.ok || !check.utr) {
+    return {
+      ok: false,
+      message: check.message,
+      refund: existing,
+    };
+  }
+
+  const now = new Date().toISOString();
+  const updated: InMemoryRefund = {
+    ...existing,
+    status: 'credit_confirmed',
+    creditUtr: check.utr,
+    creditNote: check.note,
+    creditConfirmedAt: existing.creditConfirmedAt ?? now,
+    updatedAt: now,
+  };
+  refundsMap.set(existing.orderId, updated);
+  return {
+    ok: true,
+    message: check.message,
+    refund: updated,
+  };
 }
 
 function safeEqual(aStr: string, bStr: string): boolean {

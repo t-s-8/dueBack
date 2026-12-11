@@ -235,6 +235,116 @@ export function isValidBankUtr(ref?: string): boolean {
   return /^[A-Z0-9]{12,22}$/.test(ref.trim().toUpperCase());
 }
 
+export function normalizeBankRef(ref: string): string {
+  return ref.replace(/\s+/g, '').toUpperCase();
+}
+
+export interface CreditProofCheckResult {
+  ok: boolean;
+  utr?: string;
+  note?: string;
+  message: string;
+}
+
+/**
+ * Strict deterministic credit proof check:
+ * 1. Seller's bank reference must exist.
+ * 2. Customer's UTR must be valid (12-22 chars) and match seller's reference (ignoring case & spaces).
+ * 3. If SMS contains an amount, it must equal expectedAmount; if no amount is present, accept with "Amount not checked".
+ */
+export function verifyCreditProofAgainstRefund(params: {
+  rawInput: string;
+  sellerReference?: string;
+  expectedAmount: number;
+}): CreditProofCheckResult {
+  const sellerRef = params.sellerReference?.trim();
+  if (!sellerRef) {
+    return {
+      ok: false,
+      message:
+        'The seller has not added a bank reference yet. Wait for the seller to mark it processed first.',
+    };
+  }
+
+  const trimmed = params.rawInput.trim();
+  if (!trimmed) {
+    return {
+      ok: false,
+      message: 'Please paste your bank SMS or a 12–22 character UTR.',
+    };
+  }
+
+  const extracted = extractEvidenceFromText(trimmed);
+  const compactInput = normalizeBankRef(trimmed);
+  const bareUtr = /^[A-Z0-9]{12,22}$/.test(compactInput) ? compactInput : undefined;
+  const fullPrefixMatch = trimmed.match(/\b((?:UTR|RRN)\s*[A-Z0-9]{8,20})\b/i);
+  const fullPrefixNorm = fullPrefixMatch ? normalizeBankRef(fullPrefixMatch[1]) : undefined;
+
+  const normSeller = normalizeBankRef(sellerRef);
+  const rawCandidate = extracted.extractedRef
+    ? normalizeBankRef(extracted.extractedRef)
+    : bareUtr;
+
+  // Prefer the prefixed form if seller included UTR/RRN prefix (e.g. UTR40912883001)
+  const candidateUtr =
+    fullPrefixNorm && fullPrefixNorm === normSeller
+      ? fullPrefixNorm
+      : fullPrefixNorm && isValidBankUtr(fullPrefixNorm) && !isValidBankUtr(rawCandidate)
+        ? fullPrefixNorm
+        : rawCandidate;
+
+  if (extracted.signal === 'debit_present' && !bareUtr) {
+    return {
+      ok: false,
+      message:
+        'This looks like a debit entry, not a credit confirmation. Status remains Claimed.',
+    };
+  }
+
+  if (!isValidBankUtr(candidateUtr) || !candidateUtr) {
+    return {
+      ok: false,
+      message:
+        'No valid 12–22 character credit UTR/RRN found. Status remains Claimed.',
+    };
+  }
+
+  const refsMatch =
+    candidateUtr === normSeller ||
+    `UTR${candidateUtr}` === normSeller ||
+    candidateUtr === `UTR${normSeller}` ||
+    `RRN${candidateUtr}` === normSeller ||
+    candidateUtr === `RRN${normSeller}`;
+
+  if (!refsMatch) {
+    return {
+      ok: false,
+      message: 'This reference does not match what the seller reported',
+    };
+  }
+
+  if (extracted.extractedAmountInr !== undefined) {
+    if (extracted.extractedAmountInr !== params.expectedAmount) {
+      return {
+        ok: false,
+        message: 'The amount does not match',
+      };
+    }
+    return {
+      ok: true,
+      utr: candidateUtr,
+      message: `Credit confirmed via UTR ${candidateUtr}.`,
+    };
+  }
+
+  return {
+    ok: true,
+    utr: candidateUtr,
+    note: 'Amount not checked',
+    message: `Credit confirmed via UTR ${candidateUtr} (Amount not checked).`,
+  };
+}
+
 /**
  * Official scale & transparent pilot targets from Project Brief (§2, §13, §15).
  */
