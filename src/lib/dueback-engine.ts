@@ -8,6 +8,16 @@
  *  rule is unclear the engine says it does not know instead of inventing a deadline."
  */
 
+import type {
+  Case,
+  CaseBreakType,
+  CaseEvent,
+  CasePhase,
+  CaseRuleMatch,
+  PaymentMethod,
+  ReasonCode,
+} from './api-types';
+
 export type PartyId =
   | 'marketplace'
   | 'seller'
@@ -50,7 +60,13 @@ export interface PartyRecord {
 export interface EvidenceItem {
   id: string;
   sourceParty: PartyId | 'customer';
-  type: 'order_record' | 'seller_webhook' | 'gateway_settlement' | 'bank_sms' | 'bank_statement';
+  type:
+    | 'order_record'
+    | 'seller_webhook'
+    | 'gateway_settlement'
+    | 'bank_sms'
+    | 'bank_statement'
+    | 'return_photo';
   title: string;
   rawSnippet: string;
   extractedRef?: string;
@@ -390,7 +406,7 @@ export function createInitialCases(): RefundCase[] {
           'Gateway batch export (PBG-9921-RF)',
           'Customer bank statement extract (04–11 Dec)',
         ],
-        deadlineLabel: '48 hours · Statutory TAT elapsed',
+        deadlineLabel: '48 hours · Demo TAT elapsed',
       },
       plainLanguageSummary:
         'Your Rs 4,999 refund was marked paid by the seller on 5 Dec, but the reference code is incomplete and never reached your bank. The funds remain between the payment gateway and acquiring bank.',
@@ -873,4 +889,1501 @@ export function createInitialCases(): RefundCase[] {
       ],
     },
   ];
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * Pure, Server-Safe Case Engine: (case, input, now) => { case, events, ... }
+ * Zero browser globals (window, localStorage, React).
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+export const PAYMENT_METHOD_DEADLINE_DAYS: Record<PaymentMethod, number> = {
+  wallet: 1,
+  upi: 2,
+  netbanking: 5,
+  card: 7,
+  cod: 7,
+};
+
+export interface CounterpartySpec {
+  id?: string;
+  name: string;
+  isSimulated?: boolean;
+}
+
+export interface CounterpartiesInput {
+  marketplace: CounterpartySpec;
+  seller: CounterpartySpec;
+  gateway: CounterpartySpec;
+  acquiringBank: CounterpartySpec;
+  issuingBank: CounterpartySpec;
+}
+
+export interface CaseRuleSignals {
+  sellerMarkedPaid?: boolean;
+  railRef?: string | null;
+  gatewayQueuedHours?: number;
+  captureCount?: number;
+  issuingBankCredited?: boolean;
+  ruleContextKnown?: boolean;
+}
+
+export interface CreateCaseInput {
+  id?: string;
+  orderId: string;
+  marketplaceId: string;
+  customerId: string;
+  customerName: string;
+  customerEmail?: string;
+  sellerId: string;
+  sellerName?: string;
+  productId: string;
+  itemName: string;
+  amountInr: number;
+  paymentMethod: PaymentMethod;
+  reasonCode: ReasonCode;
+  phase?: CasePhase;
+  counterparties: CounterpartiesInput;
+  breakType?: CaseBreakType | string;
+  signals?: CaseRuleSignals;
+  evidenceText?: string;
+}
+
+export interface ApplyEvidenceInput {
+  type?: 'bank_sms' | 'bank_statement' | 'return_photo';
+  sourceLabel?: string;
+  text?: string;
+  fileName?: string;
+  extractedRef?: string;
+  extractedAmountInr?: number;
+  signal?: 'credit_confirmed' | 'debit_present' | 'photo_match' | 'photo_mismatch' | 'unknown';
+  confidence?: number;
+  sameProductLikelihood?: number;
+  modelMatch?: boolean;
+}
+
+export interface EscalateInput {
+  note?: string;
+  recipientDesk?: string;
+}
+
+export interface ConfirmCreditInput {
+  utr: string;
+  actor?: EventLogEntry['actor'];
+}
+
+export interface MarkOverdueInput {
+  reason?: string;
+}
+
+export interface CloseUnresolvedInput {
+  reason: string;
+  actor?: EventLogEntry['actor'];
+}
+
+export interface EngineOutcome {
+  case: Case;
+  events: CaseEvent[];
+  ok: boolean;
+  message: string;
+  code?: string;
+  autoResolved?: boolean;
+}
+
+const RULE_TABLE: Record<
+  BreakType,
+  {
+    ruleId: string;
+    version: string;
+    effectiveDate: string;
+    sourceCitation: string;
+    holdingParty: PartyId;
+    contradictionSummary: string;
+    deadlineHours: number;
+  }
+> = {
+  paid_not_credited: {
+    ruleId: 'RULE-PNC-04',
+    version: 'v2.1',
+    effectiveDate: '2026-04-01',
+    sourceCitation: 'RBI Harmonised TAT for Failed Transactions · E-Commerce Settlement Schedule',
+    holdingParty: 'acquiring_bank',
+    contradictionSummary:
+      'Seller marked refund paid, but valid 12+ digit UTR credit is absent at issuing bank.',
+    deadlineHours: 48,
+  },
+  no_reference: {
+    ruleId: 'RULE-NOREF-02',
+    version: 'v1.8',
+    effectiveDate: '2026-01-15',
+    sourceCitation: 'Marketplace Seller SLA §4.2 · Mandatory Rail Reference Policy',
+    holdingParty: 'seller',
+    contradictionSummary:
+      'Seller marked refund processed internally with zero UTR/RRN rail proof.',
+    deadlineHours: 24,
+  },
+  stuck_settlement: {
+    ruleId: 'RULE-STUCK-03',
+    version: 'v2.0',
+    effectiveDate: '2026-03-01',
+    sourceCitation: 'Payment Aggregator Settlement SLA · T+2 Release Clause',
+    holdingParty: 'gateway',
+    contradictionSummary:
+      'Gateway settlement instruction exceeded its clearing window without release.',
+    deadlineHours: 24,
+  },
+  duplicate_debit: {
+    ruleId: 'RULE-DUP-01',
+    version: 'v1.5',
+    effectiveDate: '2025-11-01',
+    sourceCitation: 'NPCI UPI Duplicate Debit Auto-Reversal Directive',
+    holdingParty: 'acquiring_bank',
+    contradictionSummary:
+      'Two captures logged against one order; second debit remains unrefunded in suspense.',
+    deadlineHours: 48,
+  },
+};
+
+function resolveNow(now?: Date | string): Date {
+  if (now instanceof Date) return new Date(now.getTime());
+  if (typeof now === 'string') {
+    const parsed = new Date(now);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  return new Date();
+}
+
+function formatIstStamp(d: Date): string {
+  const istMs = d.getTime() + 330 * 60 * 1000;
+  const ist = new Date(istMs);
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const day = String(ist.getUTCDate()).padStart(2, '0');
+  const month = months[ist.getUTCMonth()];
+  const hh = String(ist.getUTCHours()).padStart(2, '0');
+  const mm = String(ist.getUTCMinutes()).padStart(2, '0');
+  return `${day} ${month}, ${hh}:${mm} IST`;
+}
+
+function deterministicId(prefix: string, seed: string, seq: number): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  const suffix = String((hash + seq) % 10000).padStart(4, '0');
+  return `${prefix}-${suffix}-${seq}`;
+}
+
+function addHoursIso(base: Date, hours: number): string {
+  return new Date(base.getTime() + hours * 60 * 60 * 1000).toISOString();
+}
+
+function makeEvent(
+  caseId: string,
+  seq: number,
+  nowDate: Date,
+  actor: EventLogEntry['actor'],
+  action: string,
+  detail: string,
+  ruleId?: string,
+  metadata?: Record<string, unknown>
+): CaseEvent {
+  return {
+    id: `LOG-${nowDate.getTime()}-${seq}`,
+    caseId,
+    seq,
+    timestamp: formatIstStamp(nowDate),
+    actor,
+    action,
+    detail,
+    ...(ruleId ? { ruleId } : {}),
+    ...(metadata ? { metadata } : {}),
+  };
+}
+
+export function toCase(c: Case | RefundCase, now?: Date | string): Case {
+  if ('marketplaceId' in c && 'version' in c) {
+    return c;
+  }
+  const iso = resolveNow(now).toISOString();
+  const hours = c.ruleMatch.deadlineHours;
+  const created = new Date(c.createdAt);
+  const baseDate = Number.isNaN(created.getTime()) ? resolveNow(now) : created;
+  return {
+    ...c,
+    marketplaceId: 'MKT-DEFAULT',
+    customerId: `CUST-${c.orderId}`,
+    sellerId: 'SELL-DEFAULT',
+    sellerName: c.parties.find((p) => p.party === 'seller')?.name ?? 'Seller',
+    productId: `PROD-${c.orderId}`,
+    paymentMethod: 'upi',
+    reasonCode: 'not_received',
+    phase: 'refund',
+    deadlineAt:
+      c.status === 'resolved' || c.status === 'closed_unresolved' || hours === null
+        ? null
+        : addHoursIso(baseDate, hours),
+    version: 1,
+    updatedAt: iso,
+    ruleMatch: {
+      ...c.ruleMatch,
+      breakType: c.ruleMatch.breakType,
+      holdingParty: c.ruleMatch.holdingParty,
+    },
+    eventLog: c.eventLog.map((ev, idx) => ({
+      ...ev,
+      caseId: c.id,
+      seq: idx + 1,
+    })),
+  };
+}
+
+export function toRefundCase(c: Case): RefundCase {
+  const safeBreak: BreakType =
+    c.ruleMatch.breakType === 'none' ? 'paid_not_credited' : c.ruleMatch.breakType;
+  const safeHolding: PartyId = c.ruleMatch.holdingParty ?? 'marketplace';
+  return {
+    id: c.id,
+    orderId: c.orderId,
+    customerName: c.customerName,
+    customerEmail: c.customerEmail,
+    itemName: c.itemName,
+    amountInr: c.amountInr,
+    createdAt: c.createdAt,
+    daysElapsed: c.daysElapsed,
+    status: c.status,
+    overdue: c.overdue,
+    threeStates: c.threeStates,
+    parties: c.parties,
+    evidence: c.evidence,
+    ruleMatch: {
+      ...c.ruleMatch,
+      breakType: safeBreak,
+      holdingParty: safeHolding,
+    },
+    escalation: c.escalation,
+    plainLanguageSummary: c.plainLanguageSummary,
+    eventLog: c.eventLog.map(({ id, timestamp, actor, action, detail, ruleId }) => ({
+      id,
+      timestamp,
+      actor,
+      action,
+      detail,
+      ...(ruleId ? { ruleId } : {}),
+    })),
+  };
+}
+
+function classifyCreateRule(input: CreateCaseInput):
+  | { kind: 'healthy'; deadlineHours: number }
+  | { kind: 'break'; breakType: BreakType }
+  | { kind: 'unclear'; reason: string } {
+  const paymentDays = PAYMENT_METHOD_DEADLINE_DAYS[input.paymentMethod];
+  const paymentHours = paymentDays * 24;
+
+  if (input.signals?.ruleContextKnown === false) {
+    return {
+      kind: 'unclear',
+      reason: 'Rule context is incomplete or ambiguous; routed to human compliance review without inventing a deadline.',
+    };
+  }
+
+  if (input.breakType !== undefined) {
+    if (input.breakType === 'none') {
+      return { kind: 'healthy', deadlineHours: paymentHours };
+    }
+    if (input.breakType in RULE_TABLE) {
+      return { kind: 'break', breakType: input.breakType as BreakType };
+    }
+    return {
+      kind: 'unclear',
+      reason: `Unrecognized break classification "${String(input.breakType)}"; routed to human compliance review.`,
+    };
+  }
+
+  const s = input.signals;
+  if (!s) {
+    return { kind: 'healthy', deadlineHours: paymentHours };
+  }
+
+  if ((s.captureCount ?? 1) > 1) {
+    return { kind: 'break', breakType: 'duplicate_debit' };
+  }
+  if ((s.gatewayQueuedHours ?? 0) > 48) {
+    return { kind: 'break', breakType: 'stuck_settlement' };
+  }
+  if (s.sellerMarkedPaid && !s.railRef) {
+    return { kind: 'break', breakType: 'no_reference' };
+  }
+  if (
+    s.sellerMarkedPaid &&
+    s.railRef &&
+    (!isValidBankUtr(s.railRef) || s.issuingBankCredited === false)
+  ) {
+    return { kind: 'break', breakType: 'paid_not_credited' };
+  }
+  if (s.issuingBankCredited === false && !s.sellerMarkedPaid) {
+    return { kind: 'healthy', deadlineHours: paymentHours };
+  }
+
+  return {
+    kind: 'unclear',
+    reason: 'No deterministic rule matched the provided signals; routed to human review.',
+  };
+}
+
+/**
+ * Pure case creation. Requires counterparties explicitly and never embeds hardcoded merchant names.
+ */
+export function createCase(input: CreateCaseInput, now?: Date | string): EngineOutcome {
+  const nowDate = resolveNow(now);
+  const iso = nowDate.toISOString();
+  const stamp = formatIstStamp(nowDate);
+  const cleanOrder = input.orderId.trim().toUpperCase() || `ORD-${nowDate.getTime()}`;
+  const caseId = input.id?.trim() || deterministicId('RF-2026', `${input.marketplaceId}:${cleanOrder}`, 1);
+  const amountInr = input.amountInr > 0 ? Math.round(input.amountInr) : 1;
+  const phase: CasePhase = input.phase ?? 'refund';
+  const cp = input.counterparties;
+  const sellerName = input.sellerName?.trim() || cp.seller.name;
+
+  const classification = classifyCreateRule(input);
+  const extracted = input.evidenceText?.trim()
+    ? extractEvidenceFromText(input.evidenceText)
+    : undefined;
+
+  const evidence: EvidenceItem[] = input.evidenceText?.trim()
+    ? [
+        {
+          id: `EV-${nowDate.getTime()}-1`,
+          sourceParty: 'customer',
+          type: 'bank_sms',
+          title: 'Customer Intake Evidence',
+          rawSnippet: input.evidenceText.trim(),
+          extractedRef: extracted?.extractedRef,
+          extractedAmountInr: extracted?.extractedAmountInr ?? amountInr,
+          timestamp: stamp,
+          confidence: extracted?.confidence ?? 0.6,
+          verifiedByRules: true,
+        },
+      ]
+    : [];
+
+  if (classification.kind === 'healthy') {
+    const deadlineAt = addHoursIso(nowDate, classification.deadlineHours);
+    const days = PAYMENT_METHOD_DEADLINE_DAYS[input.paymentMethod];
+    const parties: PartyRecord[] = [
+      {
+        party: 'marketplace',
+        name: cp.marketplace.name,
+        isSimulated: Boolean(cp.marketplace.isSimulated),
+        claim: `Order ${cleanOrder} ${phase} opened.`,
+        referenceCode: cleanOrder,
+        timestamp: stamp,
+        proofStrength: 'verified',
+      },
+      {
+        party: 'seller',
+        name: sellerName,
+        isSimulated: Boolean(cp.seller.isSimulated),
+        claim: 'Queued within initial processing window.',
+        timestamp: stamp,
+        proofStrength: 'partial',
+      },
+      {
+        party: 'gateway',
+        name: cp.gateway.name,
+        isSimulated: cp.gateway.isSimulated ?? true,
+        claim: 'Awaiting settlement batch within demo window.',
+        timestamp: stamp,
+        proofStrength: 'missing',
+      },
+      {
+        party: 'acquiring_bank',
+        name: cp.acquiringBank.name,
+        isSimulated: cp.acquiringBank.isSimulated ?? true,
+        claim: 'No settlement entry yet.',
+        timestamp: stamp,
+        proofStrength: 'missing',
+      },
+      {
+        party: 'issuing_bank',
+        name: cp.issuingBank.name,
+        isSimulated: cp.issuingBank.isSimulated ?? true,
+        claim: 'No inward credit posted yet.',
+        timestamp: stamp,
+        proofStrength: 'missing',
+      },
+    ];
+
+    const ruleMatch: CaseRuleMatch = {
+      ruleId: 'RULE-OPEN-00',
+      version: 'v1.0',
+      effectiveDate: '2026-04-01',
+      sourceCitation: 'Dueback Payment-Method Demo Window Schedule',
+      breakType: 'none',
+      holdingParty: null,
+      contradictionSummary: `No break detected; ${input.paymentMethod.toUpperCase()} ${phase} is within its ${days}-day demo window.`,
+      deadlineHours: classification.deadlineHours,
+    };
+
+    const events: CaseEvent[] = [
+      makeEvent(
+        caseId,
+        1,
+        nowDate,
+        'customer',
+        'Case Opened',
+        `Submitted ${cleanOrder} (${formatInr(amountInr)}) via ${input.paymentMethod}; ${days}-day demo window active.`
+      ),
+    ];
+
+    const nextCase: Case = {
+      id: caseId,
+      orderId: cleanOrder,
+      marketplaceId: input.marketplaceId,
+      customerId: input.customerId,
+      customerName: input.customerName.trim() || 'Shopper',
+      customerEmail: input.customerEmail?.trim() || 'shopper@customer.example',
+      sellerId: input.sellerId,
+      sellerName,
+      productId: input.productId,
+      itemName: input.itemName.trim() || 'Order Item',
+      amountInr,
+      paymentMethod: input.paymentMethod,
+      reasonCode: input.reasonCode,
+      phase,
+      createdAt: iso,
+      updatedAt: iso,
+      deadlineAt,
+      daysElapsed: 0,
+      status: 'opened',
+      overdue: false,
+      version: 1,
+      threeStates: {
+        initiated: {
+          done: true,
+          timestamp: stamp,
+          note: `Case opened on ${cp.marketplace.name} for ${cleanOrder}.`,
+        },
+        processed: {
+          done: false,
+          note: `Within ${days}-day ${input.paymentMethod} processing window.`,
+        },
+        credited: {
+          done: false,
+          note: `Awaiting credit at ${cp.issuingBank.name}.`,
+        },
+      },
+      parties,
+      evidence,
+      ruleMatch,
+      escalation: {
+        recipientParty: 'seller',
+        recipientDesk: `${sellerName} Finance Operations`,
+        subject: `Advisory [${classification.deadlineHours}h Demo Window]: ${cleanOrder} (${formatInr(amountInr)})`,
+        body: `Case ${caseId} | Order ${cleanOrder} | ${formatInr(amountInr)}\nNo break detected. Demo window: ${days} day(s) for ${input.paymentMethod}.`,
+        requiredAttachments: ['Order cancellation or return record'],
+        deadlineLabel: `${classification.deadlineHours}h demo window active`,
+      },
+      plainLanguageSummary: `Your ${formatInr(amountInr)} refund is opened and within the ${days}-day ${input.paymentMethod.toUpperCase()} processing window. No break detected yet.`,
+      eventLog: events,
+    };
+
+    return {
+      case: nextCase,
+      events,
+      ok: true,
+      message: `Case ${caseId} opened (no break detected).`,
+    };
+  }
+
+  if (classification.kind === 'unclear') {
+    const parties: PartyRecord[] = [
+      {
+        party: 'marketplace',
+        name: cp.marketplace.name,
+        isSimulated: Boolean(cp.marketplace.isSimulated),
+        claim: `Order ${cleanOrder} submitted for review.`,
+        referenceCode: cleanOrder,
+        timestamp: stamp,
+        proofStrength: 'verified',
+      },
+      {
+        party: 'seller',
+        name: sellerName,
+        isSimulated: Boolean(cp.seller.isSimulated),
+        claim: 'Ledger status inconclusive.',
+        timestamp: stamp,
+        proofStrength: 'partial',
+      },
+      {
+        party: 'gateway',
+        name: cp.gateway.name,
+        isSimulated: cp.gateway.isSimulated ?? true,
+        claim: 'Requires manual rail inspection.',
+        timestamp: stamp,
+        proofStrength: 'partial',
+      },
+      {
+        party: 'acquiring_bank',
+        name: cp.acquiringBank.name,
+        isSimulated: cp.acquiringBank.isSimulated ?? true,
+        claim: 'Unverified.',
+        timestamp: stamp,
+        proofStrength: 'missing',
+      },
+      {
+        party: 'issuing_bank',
+        name: cp.issuingBank.name,
+        isSimulated: cp.issuingBank.isSimulated ?? true,
+        claim: 'No confirmed credit.',
+        timestamp: stamp,
+        proofStrength: 'missing',
+      },
+    ];
+
+    const ruleMatch: CaseRuleMatch = {
+      ruleId: 'RULE-UNCLEAR-00',
+      version: 'v1.0',
+      effectiveDate: '2026-04-01',
+      sourceCitation: 'Dueback Deterministic Boundary Policy · Manual Fallback',
+      breakType: 'none',
+      holdingParty: null,
+      contradictionSummary: classification.reason,
+      deadlineHours: null,
+      unclearReason: classification.reason,
+    };
+
+    const events: CaseEvent[] = [
+      makeEvent(
+        caseId,
+        1,
+        nowDate,
+        'customer',
+        'Case Opened',
+        `Submitted ${cleanOrder} (${formatInr(amountInr)}).`
+      ),
+      makeEvent(
+        caseId,
+        2,
+        nowDate,
+        'rules_engine',
+        'No Rule Matched · Routed to Human Review',
+        classification.reason,
+        'RULE-UNCLEAR-00',
+        { humanReviewRequired: true }
+      ),
+    ];
+
+    const nextCase: Case = {
+      id: caseId,
+      orderId: cleanOrder,
+      marketplaceId: input.marketplaceId,
+      customerId: input.customerId,
+      customerName: input.customerName.trim() || 'Shopper',
+      customerEmail: input.customerEmail?.trim() || 'shopper@customer.example',
+      sellerId: input.sellerId,
+      sellerName,
+      productId: input.productId,
+      itemName: input.itemName.trim() || 'Order Item',
+      amountInr,
+      paymentMethod: input.paymentMethod,
+      reasonCode: input.reasonCode,
+      phase,
+      createdAt: iso,
+      updatedAt: iso,
+      deadlineAt: null,
+      daysElapsed: 0,
+      status: 'opened',
+      overdue: false,
+      version: 1,
+      threeStates: {
+        initiated: { done: true, timestamp: stamp, note: `Case opened on ${cp.marketplace.name}.` },
+        processed: { done: false, note: 'Pending human compliance review.' },
+        credited: { done: false, note: `No inward credit at ${cp.issuingBank.name}.` },
+      },
+      parties,
+      evidence,
+      ruleMatch,
+      escalation: {
+        recipientParty: 'marketplace',
+        recipientDesk: 'Human Compliance & Exceptions Desk',
+        subject: `Human Review Required: ${cleanOrder} (${formatInr(amountInr)})`,
+        body: `Case ${caseId} | Order ${cleanOrder} | ${formatInr(amountInr)}\n${classification.reason}\nNo deterministic deadline was invented.`,
+        requiredAttachments: ['Order record', 'Party ledger exports'],
+        deadlineLabel: 'Manual human review (no rule matched)',
+      },
+      plainLanguageSummary:
+        'Our rules engine could not match a clear rule from the current records and has routed this case to a human reviewer instead of guessing a deadline.',
+      eventLog: events,
+    };
+
+    return {
+      case: nextCase,
+      events,
+      ok: true,
+      message: `Case ${caseId} routed to human review (${classification.reason}).`,
+    };
+  }
+
+  // Deterministic break matched
+  const rule = RULE_TABLE[classification.breakType];
+  const deadlineAt = addHoursIso(nowDate, rule.deadlineHours);
+  const parties: PartyRecord[] = [
+    {
+      party: 'marketplace',
+      name: cp.marketplace.name,
+      isSimulated: Boolean(cp.marketplace.isSimulated),
+      claim: `Order ${cleanOrder} ${phase} confirmed.`,
+      referenceCode: cleanOrder,
+      timestamp: stamp,
+      proofStrength: 'verified',
+    },
+    {
+      party: 'seller',
+      name: sellerName,
+      isSimulated: Boolean(cp.seller.isSimulated),
+      claim:
+        classification.breakType === 'no_reference'
+          ? 'Marked processed without rail UTR.'
+          : 'Refund instruction submitted.',
+      timestamp: stamp,
+      proofStrength: classification.breakType === 'no_reference' ? 'contradiction' : 'partial',
+    },
+    {
+      party: 'gateway',
+      name: cp.gateway.name,
+      isSimulated: cp.gateway.isSimulated ?? true,
+      claim:
+        classification.breakType === 'stuck_settlement'
+          ? 'Queued in settlement batch past release window.'
+          : classification.breakType === 'duplicate_debit'
+            ? 'Two captures logged against single order.'
+            : 'Rail trace logged.',
+      timestamp: stamp,
+      proofStrength:
+        classification.breakType === 'stuck_settlement' ||
+        classification.breakType === 'duplicate_debit'
+          ? 'contradiction'
+          : 'partial',
+    },
+    {
+      party: 'acquiring_bank',
+      name: cp.acquiringBank.name,
+      isSimulated: cp.acquiringBank.isSimulated ?? true,
+      claim:
+        rule.holdingParty === 'acquiring_bank'
+          ? 'Pending outbound settlement reconciliation.'
+          : 'No entry.',
+      timestamp: stamp,
+      proofStrength: rule.holdingParty === 'acquiring_bank' ? 'contradiction' : 'missing',
+    },
+    {
+      party: 'issuing_bank',
+      name: cp.issuingBank.name,
+      isSimulated: cp.issuingBank.isSimulated ?? true,
+      claim: 'No inward credit posted.',
+      timestamp: stamp,
+      proofStrength: 'missing',
+    },
+  ];
+
+  const holdingPartyEntityName =
+    parties.find((p) => p.party === rule.holdingParty)?.name ?? PARTY_META[rule.holdingParty].label;
+
+  const events: CaseEvent[] = [
+    makeEvent(
+      caseId,
+      1,
+      nowDate,
+      'customer',
+      'Case Opened',
+      `Submitted ${cleanOrder} (${formatInr(amountInr)}) with ${input.paymentMethod} record.`
+    ),
+    makeEvent(
+      caseId,
+      2,
+      nowDate,
+      'rules_engine',
+      `Break Detected · ${BREAK_META[classification.breakType].shortTitle}`,
+      `Fired ${rule.ruleId} (${rule.version}): ${rule.contradictionSummary}`,
+      rule.ruleId
+    ),
+  ];
+
+  const nextCase: Case = {
+    id: caseId,
+    orderId: cleanOrder,
+    marketplaceId: input.marketplaceId,
+    customerId: input.customerId,
+    customerName: input.customerName.trim() || 'Shopper',
+    customerEmail: input.customerEmail?.trim() || 'shopper@customer.example',
+    sellerId: input.sellerId,
+    sellerName,
+    productId: input.productId,
+    itemName: input.itemName.trim() || 'Order Item',
+    amountInr,
+    paymentMethod: input.paymentMethod,
+    reasonCode: input.reasonCode,
+    phase,
+    createdAt: iso,
+    updatedAt: iso,
+    deadlineAt,
+    daysElapsed: 0,
+    status: 'break_detected',
+    overdue: false,
+    version: 1,
+    threeStates: {
+      initiated: {
+        done: true,
+        timestamp: stamp,
+        note: `Refund initiated for ${cleanOrder} on ${cp.marketplace.name}.`,
+      },
+      processed: {
+        done: classification.breakType !== 'no_reference',
+        timestamp: classification.breakType !== 'no_reference' ? stamp : undefined,
+        note:
+          classification.breakType === 'no_reference'
+            ? 'Seller marked processed internally without rail reference.'
+            : 'Hand-off logged; awaiting confirmed bank settlement.',
+      },
+      credited: {
+        done: false,
+        note: `No confirmed credit on ${cp.issuingBank.name} ledger.`,
+      },
+    },
+    parties,
+    evidence,
+    ruleMatch: {
+      ruleId: rule.ruleId,
+      version: rule.version,
+      effectiveDate: rule.effectiveDate,
+      sourceCitation: rule.sourceCitation,
+      breakType: classification.breakType,
+      holdingParty: rule.holdingParty,
+      contradictionSummary: rule.contradictionSummary,
+      deadlineHours: rule.deadlineHours,
+    },
+    escalation: {
+      recipientParty: rule.holdingParty,
+      recipientDesk: `${holdingPartyEntityName} Reconciliation Desk`,
+      subject: `Action Required [${rule.deadlineHours}h Demo SLA]: ${cleanOrder} (${formatInr(amountInr)})`,
+      body: `Case ${caseId} | Order ${cleanOrder} | ${formatInr(amountInr)}\nRule ${rule.ruleId} (${rule.version}): ${rule.contradictionSummary}\n\nProvide verified 12+ digit NPCI UTR or release settlement within ${rule.deadlineHours} hours (demo SLA).`,
+      requiredAttachments: ['Order cancellation record', 'Customer bank evidence'],
+      deadlineLabel: `${rule.deadlineHours}h demo SLA upon dispatch`,
+    },
+    plainLanguageSummary: `${rule.contradictionSummary} Dueback has assembled the dossier for ${holdingPartyEntityName} with a ${rule.deadlineHours}-hour demo escalation deadline.`,
+    eventLog: events,
+  };
+
+  return {
+    case: nextCase,
+    events,
+    ok: true,
+    message: `Case ${caseId} opened with ${BREAK_META[classification.breakType].shortTitle}.`,
+  };
+}
+
+/**
+ * Pure evidence ingestion.
+ * - Rejects evidence on resolved / closed_unresolved cases.
+ * - Bank SMS resolves ONLY if UTR valid AND amount present AND amount === case.amountInr AND credit direction.
+ * - Return photo with sameProductLikelihood < 0.4 or modelMatch === false flags EVIDENCE_MISMATCH for human review.
+ * - Never approves or rejects a case based on a photo.
+ */
+export function applyEvidence(
+  rawCase: Case | RefundCase,
+  input: ApplyEvidenceInput,
+  now?: Date | string
+): EngineOutcome {
+  const nowDate = resolveNow(now);
+  const c = toCase(rawCase, nowDate);
+  const iso = nowDate.toISOString();
+  const stamp = formatIstStamp(nowDate);
+  const seq = c.eventLog.length + 1;
+
+  if (c.status === 'resolved' || c.status === 'closed_unresolved') {
+    return {
+      case: c,
+      events: [],
+      ok: false,
+      code: 'ALREADY_RESOLVED',
+      message: `Case ${c.id} is already ${c.status === 'resolved' ? 'resolved' : 'closed'}; new evidence rejected.`,
+    };
+  }
+
+  const evidenceType = input.type ?? 'bank_sms';
+
+  if (evidenceType === 'return_photo') {
+    const isMismatch =
+      (typeof input.sameProductLikelihood === 'number' && input.sameProductLikelihood < 0.4) ||
+      input.modelMatch === false ||
+      input.signal === 'photo_mismatch';
+
+    const newEv: EvidenceItem = {
+      id: `EV-${nowDate.getTime()}-${seq}`,
+      sourceParty: 'customer',
+      type: 'return_photo',
+      title: input.sourceLabel ?? 'Customer Return Photo',
+      rawSnippet:
+        input.text?.trim() ||
+        `Photo ${input.fileName ?? 'return-photo'} (likelihood=${input.sameProductLikelihood ?? 'n/a'}, modelMatch=${String(input.modelMatch ?? 'n/a')})`,
+      timestamp: stamp,
+      confidence:
+        typeof input.confidence === 'number'
+          ? input.confidence
+          : typeof input.sameProductLikelihood === 'number'
+            ? input.sameProductLikelihood
+            : isMismatch
+              ? 0.35
+              : 0.9,
+      verifiedByRules: false,
+    };
+
+    if (isMismatch) {
+      const mismatchReason =
+        'EVIDENCE_MISMATCH: Return photo failed product verification; routed to human review.';
+      const ev = makeEvent(
+        c.id,
+        seq,
+        nowDate,
+        'rules_engine',
+        'EVIDENCE_MISMATCH · Routed to Human Review',
+        `${mismatchReason} (sameProductLikelihood=${String(input.sameProductLikelihood ?? 'n/a')}, modelMatch=${String(input.modelMatch ?? 'n/a')})`,
+        c.ruleMatch.ruleId,
+        {
+          flag: 'EVIDENCE_MISMATCH',
+          humanReviewRequired: true,
+          sameProductLikelihood: input.sameProductLikelihood,
+          modelMatch: input.modelMatch,
+        }
+      );
+
+      const nextCase: Case = {
+        ...c,
+        version: c.version + 1,
+        updatedAt: iso,
+        evidence: [...c.evidence, newEv],
+        ruleMatch: {
+          ...c.ruleMatch,
+          unclearReason: mismatchReason,
+          deadlineHours: null,
+        },
+        deadlineAt: null,
+        escalation: {
+          ...c.escalation,
+          recipientDesk: 'Human Review Desk (Return Inspection)',
+          deadlineLabel: 'Human review required (EVIDENCE_MISMATCH)',
+        },
+        plainLanguageSummary:
+          'Your return photo did not match the expected item attributes (EVIDENCE_MISMATCH) and has been routed to a human reviewer. No automated approval or rejection was made.',
+        eventLog: [...c.eventLog, ev],
+      };
+
+      return {
+        case: nextCase,
+        events: [ev],
+        ok: true,
+        autoResolved: false,
+        code: 'EVIDENCE_MISMATCH',
+        message: mismatchReason,
+      };
+    }
+
+    const ev = makeEvent(
+      c.id,
+      seq,
+      nowDate,
+      'customer',
+      'Return Photo Attached (Advisory Only)',
+      'Return photo recorded for review; photo evidence never automatically approves or rejects a refund.',
+      c.ruleMatch.ruleId,
+      {
+        sameProductLikelihood: input.sameProductLikelihood,
+        modelMatch: input.modelMatch,
+      }
+    );
+
+    const nextCase: Case = {
+      ...c,
+      version: c.version + 1,
+      updatedAt: iso,
+      evidence: [...c.evidence, newEv],
+      eventLog: [...c.eventLog, ev],
+    };
+
+    return {
+      case: nextCase,
+      events: [ev],
+      ok: true,
+      autoResolved: false,
+      message: 'Return photo recorded (advisory only; engine never approves or rejects from a photo).',
+    };
+  }
+
+  // Bank SMS / statement evidence
+  const rawText = input.text?.trim() ?? '';
+  if (!rawText && !input.extractedRef) {
+    return {
+      case: c,
+      events: [],
+      ok: false,
+      message: 'Paste a bank SMS, statement line, or UTR reference first.',
+    };
+  }
+
+  const parsed = rawText ? extractEvidenceFromText(rawText) : undefined;
+  const extractedRef = (input.extractedRef ?? parsed?.extractedRef)?.trim().toUpperCase();
+  const extractedAmountInr = input.extractedAmountInr ?? parsed?.extractedAmountInr;
+  const signal = input.signal ?? parsed?.signal ?? 'unknown';
+  const confidence = input.confidence ?? parsed?.confidence ?? 0.5;
+  const summary =
+    parsed?.summary ??
+    [
+      extractedAmountInr !== undefined ? `Extracted amount ${formatInr(extractedAmountInr)}` : null,
+      extractedRef ? `reference ${extractedRef}` : null,
+      signal === 'credit_confirmed' ? 'credit phrasing present' : 'no credit settlement wording detected',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+  const hasValidUtr = isValidBankUtr(extractedRef);
+  const hasAmount = typeof extractedAmountInr === 'number' && Number.isFinite(extractedAmountInr);
+  const amountMatches = hasAmount && extractedAmountInr === c.amountInr;
+  const isCredit = signal === 'credit_confirmed';
+
+  const validCredit = hasValidUtr && hasAmount && amountMatches && isCredit;
+
+  const newEv: EvidenceItem = {
+    id: `EV-${nowDate.getTime()}-${seq}`,
+    sourceParty: 'customer',
+    type: evidenceType,
+    title: input.sourceLabel ?? 'Customer Uploaded Evidence',
+    rawSnippet: rawText || `Ref ${extractedRef ?? 'none'}`,
+    extractedRef,
+    extractedAmountInr,
+    timestamp: stamp,
+    confidence,
+    verifiedByRules: validCredit || signal === 'debit_present',
+  };
+
+  if (validCredit && extractedRef) {
+    const ev = makeEvent(
+      c.id,
+      seq,
+      nowDate,
+      'customer',
+      'Credit Proof Uploaded & Verified',
+      `Deterministic extractor matched UTR ${extractedRef} and ${formatInr(extractedAmountInr!)} (${summary}). Case closed.`,
+      c.ruleMatch.ruleId
+    );
+
+    const nextCase: Case = {
+      ...c,
+      status: 'resolved',
+      overdue: false,
+      deadlineAt: null,
+      version: c.version + 1,
+      updatedAt: iso,
+      evidence: [...c.evidence, newEv],
+      threeStates: {
+        ...c.threeStates,
+        credited: {
+          done: true,
+          timestamp: stamp,
+          note: `Customer statement verified credit of ${formatInr(c.amountInr)} via UTR ${extractedRef}.`,
+        },
+      },
+      parties: c.parties.map((p) =>
+        p.party === 'issuing_bank'
+          ? {
+              ...p,
+              claim: `Credit verified via uploaded bank proof (${extractedRef}).`,
+              referenceCode: extractedRef,
+              timestamp: stamp,
+              proofStrength: 'verified',
+            }
+          : p
+      ),
+      escalation: {
+        ...c.escalation,
+        deadlineLabel: 'Closed on confirmed credit',
+      },
+      plainLanguageSummary: `Credit confirmed via UTR ${extractedRef}. This case is now resolved.`,
+      eventLog: [...c.eventLog, ev],
+    };
+
+    return {
+      case: nextCase,
+      events: [ev],
+      ok: true,
+      autoResolved: true,
+      message: `Matched valid credit UTR ${extractedRef} — case automatically resolved.`,
+    };
+  }
+
+  // Keep open; emit clear diagnostic when credit UTR is present without an amount
+  const detail =
+    isCredit && hasValidUtr && !hasAmount
+      ? `${input.sourceLabel ?? 'Customer Uploaded Evidence'}: amount missing, needs confirmation (ref ${extractedRef}).`
+      : isCredit && hasValidUtr && hasAmount && !amountMatches
+        ? `${input.sourceLabel ?? 'Customer Uploaded Evidence'}: amount mismatch (expected ${formatInr(c.amountInr)}, got ${formatInr(extractedAmountInr!)}) — case remains open.`
+        : `${input.sourceLabel ?? 'Customer Uploaded Evidence'}: ${summary} (confidence ${Math.round(confidence * 100)}%).`;
+
+  const ev = makeEvent(
+    c.id,
+    seq,
+    nowDate,
+    'customer',
+    'Customer Evidence Attached',
+    detail
+  );
+
+  const nextCase: Case = {
+    ...c,
+    version: c.version + 1,
+    updatedAt: iso,
+    evidence: [...c.evidence, newEv],
+    eventLog: [...c.eventLog, ev],
+  };
+
+  const userMessage =
+    isCredit && hasValidUtr && !hasAmount
+      ? 'Amount missing, needs confirmation — case remains open.'
+      : isCredit && hasValidUtr && hasAmount && !amountMatches
+        ? `Extracted amount ${formatInr(extractedAmountInr!)} does not match case amount ${formatInr(c.amountInr)} — case remains open.`
+        : `Attached evidence (${summary}). Credit not yet confirmed, so case remains open.`;
+
+  return {
+    case: nextCase,
+    events: [ev],
+    ok: true,
+    autoResolved: false,
+    message: userMessage,
+  };
+}
+
+/**
+ * Pure escalation dispatch. Uses ruleMatch.deadlineHours (never hardcoded '48h' or 'statutory').
+ */
+export function escalate(
+  rawCase: Case | RefundCase,
+  input: EscalateInput = {},
+  now?: Date | string
+): EngineOutcome {
+  const nowDate = resolveNow(now);
+  const c = toCase(rawCase, nowDate);
+  const iso = nowDate.toISOString();
+  const stamp = formatIstStamp(nowDate);
+  const seq = c.eventLog.length + 1;
+
+  if (c.status === 'resolved' || c.status === 'closed_unresolved') {
+    return {
+      case: c,
+      events: [],
+      ok: false,
+      code: 'ALREADY_RESOLVED',
+      message: `Case ${c.id} is already ${c.status === 'resolved' ? 'resolved' : 'closed'}.`,
+    };
+  }
+
+  const hours = c.ruleMatch.deadlineHours;
+  const recipientDesk = input.recipientDesk ?? c.escalation.recipientDesk;
+  const deadlineLabel = hours
+    ? `${hours}h demo countdown active`
+    : 'Manual review (unclear rule — no demo deadline)';
+  const deadlineAt = hours ? addHoursIso(nowDate, hours) : null;
+
+  const ev = makeEvent(
+    c.id,
+    seq,
+    nowDate,
+    'support_agent',
+    'Escalation Dispatched',
+    input.note?.trim()
+      ? `${input.note.trim()} (Sent dossier to ${recipientDesk} citing ${c.ruleMatch.ruleId}.)`
+      : `Sent deadline-bound dossier to ${recipientDesk} citing ${c.ruleMatch.ruleId}.`,
+    c.ruleMatch.ruleId
+  );
+
+  const nextCase: Case = {
+    ...c,
+    status: 'escalated',
+    deadlineAt,
+    version: c.version + 1,
+    updatedAt: iso,
+    escalation: {
+      ...c.escalation,
+      recipientDesk,
+      sentAt: stamp,
+      deadlineLabel,
+    },
+    plainLanguageSummary: `Escalated to ${recipientDesk} with verified order, gateway, and bank records. ${
+      hours
+        ? `Demo response window: ${hours} hours.`
+        : 'Flagged for human compliance review.'
+    }`,
+    eventLog: [...c.eventLog, ev],
+  };
+
+  return {
+    case: nextCase,
+    events: [ev],
+    ok: true,
+    message: `Escalation sent to ${recipientDesk}.`,
+  };
+}
+
+/**
+ * Pure credit confirmation. Closes case ONLY with valid 12-22 char alphanumeric UTR/RRN.
+ */
+export function confirmCredit(
+  rawCase: Case | RefundCase,
+  input: ConfirmCreditInput,
+  now?: Date | string
+): EngineOutcome {
+  const nowDate = resolveNow(now);
+  const c = toCase(rawCase, nowDate);
+  const iso = nowDate.toISOString();
+  const stamp = formatIstStamp(nowDate);
+  const seq = c.eventLog.length + 1;
+
+  if (c.status === 'resolved' || c.status === 'closed_unresolved') {
+    return {
+      case: c,
+      events: [],
+      ok: false,
+      code: 'ALREADY_RESOLVED',
+      message: `Case ${c.id} is already ${c.status === 'resolved' ? 'resolved' : 'closed'}.`,
+    };
+  }
+
+  const cleanRef = input.utr.trim().toUpperCase();
+  if (!isValidBankUtr(cleanRef)) {
+    return {
+      case: c,
+      events: [],
+      ok: false,
+      code: 'INVALID_UTR',
+      message:
+        'Deterministic matcher requires a valid 12–22 character alphanumeric UTR/RRN before closing a case.',
+    };
+  }
+
+  const ev = makeEvent(
+    c.id,
+    seq,
+    nowDate,
+    input.actor ?? 'bank_mock',
+    'Credit Confirmed · Case Resolved',
+    `Verified UTR ${cleanRef} matched ${formatInr(c.amountInr)} credit at issuing bank.`,
+    c.ruleMatch.ruleId
+  );
+
+  const nextCase: Case = {
+    ...c,
+    status: 'resolved',
+    overdue: false,
+    deadlineAt: null,
+    version: c.version + 1,
+    updatedAt: iso,
+    threeStates: {
+      ...c.threeStates,
+      credited: {
+        done: true,
+        timestamp: stamp,
+        note: `Confirmed ${formatInr(c.amountInr)} credit at issuing bank under UTR ${cleanRef}.`,
+      },
+    },
+    parties: c.parties.map((p) =>
+      p.party === 'issuing_bank'
+        ? {
+            ...p,
+            claim: `Credited ${formatInr(c.amountInr)} via verified UTR ${cleanRef}.`,
+            referenceCode: cleanRef,
+            timestamp: stamp,
+            proofStrength: 'verified',
+          }
+        : p
+    ),
+    escalation: {
+      ...c.escalation,
+      deadlineLabel: 'Closed on confirmed credit',
+    },
+    plainLanguageSummary: `Your ${formatInr(c.amountInr)} refund has been confirmed credited to your issuing bank under UTR ${cleanRef}. Case closed with verified audit trail.`,
+    eventLog: [...c.eventLog, ev],
+  };
+
+  return {
+    case: nextCase,
+    events: [ev],
+    ok: true,
+    message: `Case closed on confirmed credit (${cleanRef}).`,
+  };
+}
+
+/**
+ * Pure overdue handler (idempotent: calling twice appends zero additional events).
+ * An overdue healthy case becomes stuck_settlement, escalated, with a holdingParty and plain-language explanation.
+ */
+export function markOverdue(
+  rawCase: Case | RefundCase,
+  input: MarkOverdueInput = {},
+  now?: Date | string
+): EngineOutcome {
+  const nowDate = resolveNow(now);
+  const c = toCase(rawCase, nowDate);
+  const iso = nowDate.toISOString();
+  const stamp = formatIstStamp(nowDate);
+  const seq = c.eventLog.length + 1;
+
+  if (c.status === 'resolved' || c.status === 'closed_unresolved') {
+    return {
+      case: c,
+      events: [],
+      ok: false,
+      code: 'ALREADY_RESOLVED',
+      message: `Case ${c.id} is already closed; cannot mark overdue.`,
+    };
+  }
+
+  if (c.overdue) {
+    return {
+      case: c,
+      events: [],
+      ok: true,
+      message: `Case ${c.id} is already marked overdue.`,
+    };
+  }
+
+  // Healthy case crossing demo deadline becomes stuck_settlement and is escalated to gateway
+  if (c.ruleMatch.breakType === 'none') {
+    const stuckRule = RULE_TABLE.stuck_settlement;
+    const gatewayName = c.parties.find((p) => p.party === 'gateway')?.name ?? 'Payment Gateway';
+    const explanation =
+      input.reason?.trim() ||
+      `The demo processing window elapsed without bank credit. Dueback flagged this as a stuck settlement held by ${gatewayName} and escalated it for immediate release.`;
+
+    const ev = makeEvent(
+      c.id,
+      seq,
+      nowDate,
+      'rules_engine',
+      'Demo Deadline Elapsed · Escalated as Stuck Settlement',
+      explanation,
+      stuckRule.ruleId
+    );
+
+    const nextCase: Case = {
+      ...c,
+      status: 'escalated',
+      overdue: true,
+      version: c.version + 1,
+      updatedAt: iso,
+      parties: c.parties.map((p) =>
+        p.party === 'gateway'
+          ? {
+              ...p,
+              claim: 'Demo window elapsed; settlement release pending.',
+              proofStrength: 'contradiction',
+            }
+          : p
+      ),
+      ruleMatch: {
+        ruleId: stuckRule.ruleId,
+        version: stuckRule.version,
+        effectiveDate: stuckRule.effectiveDate,
+        sourceCitation: stuckRule.sourceCitation,
+        breakType: 'stuck_settlement',
+        holdingParty: 'gateway',
+        contradictionSummary: `Demo window elapsed without settlement; funds traced to ${gatewayName}.`,
+        deadlineHours: stuckRule.deadlineHours,
+      },
+      escalation: {
+        ...c.escalation,
+        recipientParty: 'gateway',
+        recipientDesk: `${gatewayName} Settlement Operations`,
+        subject: `OVERDUE [${stuckRule.deadlineHours}h Demo SLA]: Stuck Settlement for ${c.orderId} (${formatInr(c.amountInr)})`,
+        body: `To: ${gatewayName} Settlement Operations\n\nCase ${c.id} (${c.orderId}, ${formatInr(c.amountInr)}) crossed its demo processing window.\nRelease the settlement batch and emit a valid 12+ digit NPCI UTR within ${stuckRule.deadlineHours} hours.`,
+        deadlineLabel: 'Demo deadline elapsed — escalated to gateway',
+        sentAt: stamp,
+      },
+      plainLanguageSummary: explanation,
+      eventLog: [...c.eventLog, ev],
+    };
+
+    return {
+      case: nextCase,
+      events: [ev],
+      ok: true,
+      message: `Healthy case ${c.id} expired into stuck_settlement and escalated to ${gatewayName}.`,
+    };
+  }
+
+  const detail =
+    input.reason?.trim() ||
+    'Party demo deadline expired without confirmed credit; case returned to agent queue.';
+  const ev = makeEvent(
+    c.id,
+    seq,
+    nowDate,
+    'rules_engine',
+    'Demo Deadline Elapsed · Escalated Back',
+    detail,
+    c.ruleMatch.ruleId
+  );
+
+  const nextCase: Case = {
+    ...c,
+    status: 'escalated',
+    overdue: true,
+    version: c.version + 1,
+    updatedAt: iso,
+    escalation: {
+      ...c.escalation,
+      deadlineLabel: 'Demo deadline elapsed — returned to agent queue',
+      sentAt: c.escalation.sentAt ?? stamp,
+    },
+    eventLog: [...c.eventLog, ev],
+  };
+
+  return {
+    case: nextCase,
+    events: [ev],
+    ok: true,
+    message: `Case ${c.id} marked overdue.`,
+  };
+}
+
+/**
+ * Pure demo overdue toggle. Uses ruleMatch.deadlineHours when clearing overdue (never hardcoded '48h').
+ */
+export function toggleOverdue(
+  rawCase: Case | RefundCase,
+  now?: Date | string
+): EngineOutcome {
+  const nowDate = resolveNow(now);
+  const c = toCase(rawCase, nowDate);
+  if (!c.overdue) {
+    return markOverdue(c, undefined, nowDate);
+  }
+
+  if (c.status === 'resolved' || c.status === 'closed_unresolved') {
+    return {
+      case: c,
+      events: [],
+      ok: false,
+      code: 'ALREADY_RESOLVED',
+      message: `Case ${c.id} is already closed.`,
+    };
+  }
+
+  const seq = c.eventLog.length + 1;
+  const hours = c.ruleMatch.deadlineHours;
+  const deadlineLabel = hours
+    ? `${hours}h demo countdown active`
+    : 'Manual review (no demo deadline set)';
+
+  const ev = makeEvent(
+    c.id,
+    seq,
+    nowDate,
+    'rules_engine',
+    'Demo SLA Timer Reset',
+    `Demo overdue flag cleared (${deadlineLabel}).`,
+    c.ruleMatch.ruleId
+  );
+
+  const nextCase: Case = {
+    ...c,
+    overdue: false,
+    deadlineAt: hours ? addHoursIso(nowDate, hours) : null,
+    version: c.version + 1,
+    updatedAt: nowDate.toISOString(),
+    escalation: {
+      ...c.escalation,
+      deadlineLabel,
+    },
+    eventLog: [...c.eventLog, ev],
+  };
+
+  return {
+    case: nextCase,
+    events: [ev],
+    ok: true,
+    message: `Demo overdue flag cleared (${deadlineLabel}).`,
+  };
+}
+
+/**
+ * Pure terminal closure without confirmed bank credit.
+ */
+export function closeUnresolved(
+  rawCase: Case | RefundCase,
+  input: CloseUnresolvedInput,
+  now?: Date | string
+): EngineOutcome {
+  const nowDate = resolveNow(now);
+  const c = toCase(rawCase, nowDate);
+  const reason = input.reason.trim();
+
+  if (c.status === 'resolved') {
+    return {
+      case: c,
+      events: [],
+      ok: false,
+      code: 'ALREADY_RESOLVED',
+      message: `Case ${c.id} is already resolved with confirmed credit.`,
+    };
+  }
+
+  if (c.status === 'closed_unresolved') {
+    return {
+      case: c,
+      events: [],
+      ok: true,
+      message: `Case ${c.id} is already closed unresolved.`,
+    };
+  }
+
+  if (!reason) {
+    return {
+      case: c,
+      events: [],
+      ok: false,
+      code: 'REASON_REQUIRED',
+      message: 'A closure reason is required to close a case as unresolved.',
+    };
+  }
+
+  const seq = c.eventLog.length + 1;
+  const ev = makeEvent(
+    c.id,
+    seq,
+    nowDate,
+    input.actor ?? 'support_agent',
+    'Case Closed Unresolved',
+    reason,
+    c.ruleMatch.ruleId
+  );
+
+  const nextCase: Case = {
+    ...c,
+    status: 'closed_unresolved',
+    overdue: false,
+    deadlineAt: null,
+    version: c.version + 1,
+    updatedAt: nowDate.toISOString(),
+    escalation: {
+      ...c.escalation,
+      deadlineLabel: 'Closed unresolved',
+    },
+    plainLanguageSummary: `This case was closed unresolved: ${reason}`,
+    eventLog: [...c.eventLog, ev],
+  };
+
+  return {
+    case: nextCase,
+    events: [ev],
+    ok: true,
+    message: `Case ${c.id} closed as unresolved.`,
+  };
 }
