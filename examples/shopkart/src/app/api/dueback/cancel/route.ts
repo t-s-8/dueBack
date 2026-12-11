@@ -1,10 +1,10 @@
 export async function POST(request: Request) {
-  const refundosUrl = (process.env.REFUNDOS_URL || 'http://localhost:3000').replace(/\/+$/, '');
-  const secret = process.env.REFUNDOS_SECRET;
+  const duebackUrl = (process.env.DUEBACK_URL || 'http://localhost:3000').replace(/\/+$/, '');
+  const secret = process.env.DUEBACK_SECRET;
 
   if (!secret) {
     return Response.json(
-      { ok: false, error: 'REFUNDOS_SECRET is not configured in .env.local.' },
+      { ok: false, error: 'DUEBACK_SECRET is not configured in .env.local.' },
       { status: 500 }
     );
   }
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       Authorization: `Bearer ${secret}`,
     };
 
-    const refundRes = await fetch(`${refundosUrl}/api/v1/refunds`, {
+    const refundRes = await fetch(`${duebackUrl}/api/v1/refunds`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -46,12 +46,12 @@ export async function POST(request: Request) {
 
     if (!refundRes.ok) {
       return Response.json(
-        { ok: false, error: `RefundOS refunds endpoint returned ${refundRes.status}` },
+        { ok: false, error: `Dueback refunds endpoint returned ${refundRes.status}` },
         { status: 502 }
       );
     }
 
-    const sessionRes = await fetch(`${refundosUrl}/api/v1/sessions`, {
+    const sessionRes = await fetch(`${duebackUrl}/api/v1/sessions`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ orderId: orderId.trim() }),
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
 
     if (!sessionRes.ok) {
       return Response.json(
-        { ok: false, error: `RefundOS sessions endpoint returned ${sessionRes.status}` },
+        { ok: false, error: `Dueback sessions endpoint returned ${sessionRes.status}` },
         { status: 502 }
       );
     }
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
     const sessionData = (await sessionRes.json()) as { token?: string; embedUrl?: string };
     if (!sessionData.token) {
       return Response.json(
-        { ok: false, error: 'RefundOS did not return a session token.' },
+        { ok: false, error: 'Dueback did not return a session token.' },
         { status: 502 }
       );
     }
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
     });
   } catch {
     return Response.json(
-      { ok: false, error: 'RefundOS server is unreachable.' },
+      { ok: false, error: 'Dueback server is unreachable.' },
       { status: 200 }
     );
   }

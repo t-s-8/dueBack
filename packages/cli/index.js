@@ -61,18 +61,18 @@ function detectNextAppRouter(cwd) {
 
   return {
     ok: false,
-    reason: 'No "app/" or "src/app/" directory found. RefundOS requires Next.js App Router.',
+    reason: 'No "app/" or "src/app/" directory found. Dueback requires Next.js App Router.',
   };
 }
 
 function buildCancelRouteContent() {
   return `export async function POST(request: Request) {
-  const refundosUrl = (process.env.REFUNDOS_URL || 'http://localhost:3000').replace(/\\/+$/, '');
-  const secret = process.env.REFUNDOS_SECRET;
+  const duebackUrl = (process.env.DUEBACK_URL || 'http://localhost:3000').replace(/\\/+$/, '');
+  const secret = process.env.DUEBACK_SECRET;
 
   if (!secret) {
     return Response.json(
-      { ok: false, error: 'REFUNDOS_SECRET is not configured in .env.local.' },
+      { ok: false, error: 'DUEBACK_SECRET is not configured in .env.local.' },
       { status: 500 }
     );
   }
@@ -102,7 +102,7 @@ function buildCancelRouteContent() {
       Authorization: \`Bearer \${secret}\`,
     };
 
-    const refundRes = await fetch(\`\${refundosUrl}/api/v1/refunds\`, {
+    const refundRes = await fetch(\`\${duebackUrl}/api/v1/refunds\`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -114,12 +114,12 @@ function buildCancelRouteContent() {
 
     if (!refundRes.ok) {
       return Response.json(
-        { ok: false, error: \`RefundOS refunds endpoint returned \${refundRes.status}\` },
+        { ok: false, error: \`Dueback refunds endpoint returned \${refundRes.status}\` },
         { status: 502 }
       );
     }
 
-    const sessionRes = await fetch(\`\${refundosUrl}/api/v1/sessions\`, {
+    const sessionRes = await fetch(\`\${duebackUrl}/api/v1/sessions\`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ orderId: orderId.trim() }),
@@ -127,7 +127,7 @@ function buildCancelRouteContent() {
 
     if (!sessionRes.ok) {
       return Response.json(
-        { ok: false, error: \`RefundOS sessions endpoint returned \${sessionRes.status}\` },
+        { ok: false, error: \`Dueback sessions endpoint returned \${sessionRes.status}\` },
         { status: 502 }
       );
     }
@@ -135,7 +135,7 @@ function buildCancelRouteContent() {
     const sessionData = (await sessionRes.json()) as { token?: string; embedUrl?: string };
     if (!sessionData.token) {
       return Response.json(
-        { ok: false, error: 'RefundOS did not return a session token.' },
+        { ok: false, error: 'Dueback did not return a session token.' },
         { status: 502 }
       );
     }
@@ -147,7 +147,7 @@ function buildCancelRouteContent() {
     });
   } catch {
     return Response.json(
-      { ok: false, error: 'RefundOS server is unreachable.' },
+      { ok: false, error: 'Dueback server is unreachable.' },
       { status: 200 }
     );
   }
@@ -155,20 +155,20 @@ function buildCancelRouteContent() {
 `;
 }
 
-function buildRefundStatusComponent(defaultUrl, defaultAccent) {
+function buildDuebackStatusComponent(defaultUrl, defaultAccent) {
   return `'use client';
 
-interface RefundStatusProps {
+interface DuebackStatusProps {
   token?: string | null;
   baseUrl?: string;
   accent?: string;
 }
 
-export function RefundStatus({
+export function DuebackStatus({
   token,
   baseUrl = '${defaultUrl}',
   accent = '${defaultAccent}',
-}: RefundStatusProps) {
+}: DuebackStatusProps) {
   if (!token) {
     return null;
   }
@@ -179,10 +179,10 @@ export function RefundStatus({
   return (
     <iframe
       src={src}
-      title="Refund status"
+      title="Dueback refund tracker"
       style={{
         width: '100%',
-        minHeight: '220px',
+        minHeight: '230px',
         border: 'none',
         borderRadius: '14px',
         background: 'transparent',
@@ -196,7 +196,8 @@ export function RefundStatus({
 async function main() {
   const { command, opts } = parseArgs(process.argv.slice(2));
   if (command !== 'init') {
-    console.error('Usage: node <path-to>/packages/cli/index.js init [--url=...] [--secret=...] [--accent=...] [--yes]');
+    console.error('Usage: dueback init [--url=...] [--secret=...] [--accent=...] [--yes]');
+    console.error('Example: node ../../packages/cli/index.js init');
     process.exit(1);
   }
 
@@ -210,15 +211,15 @@ async function main() {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 
   try {
-    const refundosUrl = (
+    const duebackUrl = (
       opts.url ??
-      ((await rl.question('RefundOS URL (default http://localhost:3000): ')).trim() ||
+      ((await rl.question('Dueback URL (default http://localhost:3000): ')).trim() ||
         'http://localhost:3000')
     ).replace(/\/+$/, '');
 
     let secret = opts.secret;
     if (!secret) {
-      secret = (await rl.question('RefundOS secret key: ')).trim();
+      secret = (await rl.question('Dueback secret key: ')).trim();
     }
     if (!secret) {
       console.error('Error: A secret key is required.');
@@ -230,13 +231,13 @@ async function main() {
       ((await rl.question('Accent colour (default #1d4ed8): ')).trim() || '#1d4ed8');
 
     const envRel = '.env.local';
-    const routeRel = path.join(check.appDir, 'api', 'refundos', 'cancel', 'route.ts');
-    const compRel = path.join(check.baseDir, 'components', 'RefundStatus.tsx');
+    const routeRel = path.join(check.appDir, 'api', 'dueback', 'cancel', 'route.ts');
+    const compRel = path.join(check.baseDir, 'components', 'DuebackStatus.tsx');
 
     const envPath = path.join(cwd, envRel);
     const existingEnv = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
-    const hasUrl = /^REFUNDOS_URL=/m.test(existingEnv);
-    const hasSecret = /^REFUNDOS_SECRET=/m.test(existingEnv);
+    const hasUrl = /^DUEBACK_URL=/m.test(existingEnv);
+    const hasSecret = /^DUEBACK_SECRET=/m.test(existingEnv);
 
     const planned = [];
     if (!hasUrl || !hasSecret) {
@@ -253,11 +254,11 @@ async function main() {
     }
 
     if (planned.length === 0) {
-      console.log('All RefundOS integration files are already present. Nothing to change.');
+      console.log('All Dueback integration files are already present. Nothing to change.');
       return;
     }
 
-    console.log('\nFiles to create or update:');
+    console.log('\nDueback init — files to create or update:');
     for (const item of planned) {
       console.log(`  - ${item.rel} (${item.action})`);
     }
@@ -275,8 +276,8 @@ async function main() {
 
     if (!hasUrl || !hasSecret) {
       const lines = [];
-      if (!hasUrl) lines.push(`REFUNDOS_URL=${refundosUrl}`);
-      if (!hasSecret) lines.push(`REFUNDOS_SECRET=${secret}`);
+      if (!hasUrl) lines.push(`DUEBACK_URL=${duebackUrl}`);
+      if (!hasSecret) lines.push(`DUEBACK_SECRET=${secret}`);
       const prefix = existingEnv && !existingEnv.endsWith('\n') ? '\n' : '';
       fs.writeFileSync(envPath, `${existingEnv}${prefix}${lines.join('\n')}\n`, 'utf8');
     }
@@ -290,7 +291,7 @@ async function main() {
     const compPath = path.join(cwd, compRel);
     if (!fs.existsSync(compPath)) {
       fs.mkdirSync(path.dirname(compPath), { recursive: true });
-      fs.writeFileSync(compPath, buildRefundStatusComponent(refundosUrl, accent), 'utf8');
+      fs.writeFileSync(compPath, buildDuebackStatusComponent(duebackUrl, accent), 'utf8');
     }
 
     console.log('\nDone. Created/updated:');

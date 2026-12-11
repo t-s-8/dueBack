@@ -33,8 +33,9 @@
 - **Database / Auth**: None yet in this repo; uses in-memory server storage (`Map` on `globalThis`) for `/api/v1/*` and `localStorage` (`dueback-cases-v1`) for the interactive UI demo.
 
 ### Environment Variables (Names Only)
-Defined in `.env.local` (gitignored):
-- `REFUNDOS_SECRET` — Bearer token for `/api/v1/refunds` and `/api/v1/sessions`, and HMAC-SHA256 signing key for `/embed` session tokens.
+Defined in `.env.local` (gitignored) and documented in `.env.example`:
+- `DUEBACK_SECRET` — Bearer token for `/api/v1/refunds` and `/api/v1/sessions`, and HMAC-SHA256 signing key for `/embed` session tokens.
+- `DUEBACK_URL` (in store `.env.local`) — Base URL of the Dueback server (e.g. `http://localhost:3000`).
 
 ---
 
@@ -67,8 +68,8 @@ Defined in `.env.local` (gitignored):
 | Endpoint / Module | Purpose |
 |---|---|
 | `src/lib/server-refunds.ts` | Shared `globalThis.__duebackRefunds` `Map` keyed by `orderId` (upserts so duplicate `orderId` updates instead of duplicating), `verifyBearerAuth()`, `signSessionToken()` (30-min HMAC-SHA256), `verifySessionToken()`. |
-| `POST /api/v1/refunds` (`src/app/api/v1/refunds/route.ts`) | Protected by `Authorization: Bearer <REFUNDOS_SECRET>`. Validates `{ orderId, amount, status, bankReference? }` and upserts into shared memory. |
-| `POST /api/v1/sessions` (`src/app/api/v1/sessions/route.ts`) | Protected by `Authorization: Bearer <REFUNDOS_SECRET>`. Accepts `{ orderId }` and returns `{ ok, orderId, token, expiresAt, embedUrl }`. |
+| `POST /api/v1/refunds` (`src/app/api/v1/refunds/route.ts`) | Protected by `Authorization: Bearer <DUEBACK_SECRET>`. Validates `{ orderId, amount, status, bankReference? }` and upserts into shared memory. |
+| `POST /api/v1/sessions` (`src/app/api/v1/sessions/route.ts`) | Protected by `Authorization: Bearer <DUEBACK_SECRET>`. Accepts `{ orderId }` and returns `{ ok, orderId, token, expiresAt, embedUrl }`. |
 | `next.config.ts` | Sets `Content-Security-Policy: frame-ancestors *` on `/embed` so third-party stores can embed it in an `<iframe>`. |
 
 ### Client Engine & Motion Kit
@@ -81,23 +82,23 @@ Defined in `.env.local` (gitignored):
 ## 5. CLI & Example Store (`packages/cli` & `examples/shopkart`)
 
 ### Integration CLI (`packages/cli/index.js`)
-Plain Node.js script (no external dependencies) run from inside a Next.js App Router store:
+Plain Node.js script (`dueback init`, no external dependencies) run from inside a Next.js App Router store:
 ```bash
 node ../../packages/cli/index.js init
 ```
 1. Verifies `package.json` has `next` and an `app/` or `src/app/` directory exists.
-2. Prompts (or accepts `--url`, `--secret`, `--accent`, `--yes`) for RefundOS URL, secret key, and accent colour.
+2. Prompts (or accepts `--url`, `--secret`, `--accent`, `--yes`) for Dueback URL, secret key, and accent colour.
 3. Lists planned files, asks `yes/no` before writing, and is **idempotent** (running twice skips existing keys/files).
 4. Creates/updates:
-   - `.env.local` (`REFUNDOS_URL`, `REFUNDOS_SECRET`)
-   - `<appDir>/api/refundos/cancel/route.ts` (calls `/api/v1/refunds` + `/api/v1/sessions`, returns `{ ok: false }` gracefully if unreachable)
-   - `<baseDir>/components/RefundStatus.tsx` (renders `<iframe>` to `/embed?token=...&accent=...`, or `null` if no token)
+   - `.env.local` (`DUEBACK_URL`, `DUEBACK_SECRET`)
+   - `<appDir>/api/dueback/cancel/route.ts` (calls `/api/v1/refunds` + `/api/v1/sessions`, returns `{ ok: false }` gracefully if unreachable)
+   - `<baseDir>/components/DuebackStatus.tsx` (renders `<iframe>` to `/embed?token=...&accent=...`, or `null` if no token)
 
 ### Demo Store (`examples/shopkart/`)
 - Standalone Next.js app on **port `3001`** (`npm --prefix examples/shopkart run start`).
 - Excluded from root `tsconfig.json` and `eslint.config.mjs`.
-- `examples/shopkart/src/app/page.tsx`: Plain white/blue "ShopKart" **My Orders** page with order `ORD-88412` (`Wireless Earbuds`, `₹4,999`, `Delivered` -> `Cancelled. Refund initiated.` on click). **Not yet wired to call `/api/refundos/cancel` or render `<RefundStatus />`.**
-- CLI-generated files already present in `examples/shopkart/`: `.env.local`, `src/app/api/refundos/cancel/route.ts`, `src/components/RefundStatus.tsx`.
+- `examples/shopkart/src/app/page.tsx`: Plain white/blue "ShopKart" **My Orders** page with order `ORD-88412` (`Wireless Earbuds`, `₹4,999`). Clicking "Cancel order" sets `Cancelled. Refund initiated.`, calls `POST /api/dueback/cancel`, and renders `<DuebackStatus token={token} />` under a "Refund tracker" heading if a token is returned.
+- CLI-generated files present in `examples/shopkart/`: `.env.local`, `src/app/api/dueback/cancel/route.ts`, `src/components/DuebackStatus.tsx`.
 
 ---
 

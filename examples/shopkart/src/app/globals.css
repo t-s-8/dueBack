@@ -99,3 +99,19 @@ body {
 .sk-cancel-btn:hover {
   background: #b91c1c;
 }
+
+.sk-cancel-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sk-tracker {
+  margin-top: 24px;
+}
+
+.sk-tracker-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+  margin-bottom: 12px;
+}

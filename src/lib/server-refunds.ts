@@ -68,7 +68,7 @@ function safeEqual(aStr: string, bStr: string): boolean {
 }
 
 export function verifyBearerAuth(request: Request): Response | null {
-  const expectedSecret = process.env.REFUNDOS_SECRET;
+  const expectedSecret = process.env.DUEBACK_SECRET;
   if (!expectedSecret) {
     return Response.json({ error: 'Server secret is not configured.' }, { status: 500 });
   }
@@ -84,9 +84,9 @@ export function signSessionToken(orderId: string, ttlMinutes = 30): {
   token: string;
   expiresAt: string;
 } {
-  const secret = process.env.REFUNDOS_SECRET;
+  const secret = process.env.DUEBACK_SECRET;
   if (!secret) {
-    throw new Error('REFUNDOS_SECRET is not configured');
+    throw new Error('DUEBACK_SECRET is not configured');
   }
   const exp = Date.now() + ttlMinutes * 60 * 1000;
   const payloadB64 = Buffer.from(JSON.stringify({ orderId: orderId.trim(), exp }), 'utf8').toString(
@@ -102,7 +102,7 @@ export function signSessionToken(orderId: string, ttlMinutes = 30): {
 export function verifySessionToken(
   token: string
 ): { valid: true; orderId: string; exp: number } | { valid: false; reason: string } {
-  const secret = process.env.REFUNDOS_SECRET;
+  const secret = process.env.DUEBACK_SECRET;
   if (!secret) return { valid: false, reason: 'Server secret not configured.' };
 
   const parts = token.split('.');

@@ -1,16 +1,16 @@
 'use client';
 
-interface RefundStatusProps {
+interface DuebackStatusProps {
   token?: string | null;
   baseUrl?: string;
   accent?: string;
 }
 
-export function RefundStatus({
+export function DuebackStatus({
   token,
   baseUrl = 'http://localhost:3000',
   accent = '#1d4ed8',
-}: RefundStatusProps) {
+}: DuebackStatusProps) {
   if (!token) {
     return null;
   }
@@ -21,10 +21,10 @@ export function RefundStatus({
   return (
     <iframe
       src={src}
-      title="Refund status"
+      title="Dueback refund tracker"
       style={{
         width: '100%',
-        minHeight: '220px',
+        minHeight: '230px',
         border: 'none',
         borderRadius: '14px',
         background: 'transparent',
