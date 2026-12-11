@@ -150,6 +150,7 @@ const CaseSchema: z.ZodType<Case> = z.object({
         'support_agent',
         'gateway_mock',
         'bank_mock',
+        'ai_extractor',
       ]),
       action: z.string().min(1),
       detail: z.string().min(1),

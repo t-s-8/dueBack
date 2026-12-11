@@ -101,7 +101,7 @@ export interface EscalationDraft {
 export interface EventLogEntry {
   id: string;
   timestamp: string;
-  actor: 'rules_engine' | 'customer' | 'support_agent' | 'gateway_mock' | 'bank_mock';
+  actor: 'rules_engine' | 'customer' | 'support_agent' | 'gateway_mock' | 'bank_mock' | 'ai_extractor';
   action: string;
   detail: string;
   ruleId?: string;
