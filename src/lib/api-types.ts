@@ -145,13 +145,20 @@ export interface RiskRow {
 
 /* ── API Request / Response Contracts ───────────────────────────────────── */
 
-export interface ProductSyncRequest {
-  marketplaceId: string;
-  products: Product[];
+export interface ApiErrorBody {
+  code: string;
+  message: string;
 }
 
+export interface ApiErrorResponse {
+  error: ApiErrorBody;
+}
+
+export type ConsoleCasesFilter = 'stuck' | 'overdue' | 'resolved';
+
+export type ProductSyncRequest = Product[];
+
 export interface ProductSyncResponse {
-  ok: true;
   syncedCount: number;
   productIds: string[];
 }
@@ -226,10 +233,8 @@ export interface EmbedEvidenceRequest {
 }
 
 export interface EmbedEvidenceResponse {
-  ok: true;
   case: Case;
-  evidenceResult: EvidenceResult;
-  autoResolved: boolean;
+  evidence: EvidenceResult;
 }
 
 export interface ConsoleConfirmCreditRequest {

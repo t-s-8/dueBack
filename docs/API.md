@@ -15,7 +15,7 @@
 
 ### Embed Iframe Security (`/embed?token=...`)
 - **`/embed` CSP header:** `Content-Security-Policy: frame-ancestors 'self' <ALLOWED_ORIGINS>` (parsed from comma-separated `ALLOWED_ORIGINS`, e.g. `http://localhost:3001`).
-- **Widget JWT Claims:**
+- **Widget JWT Claims (`WidgetJwtClaims`):**
   ```json
   {
     "caseId": "RF-2026-4999",
@@ -24,12 +24,48 @@
     "exp": 1797018000
   }
   ```
+- **Embed URL Shape:** `/embed?token=<signed_widget_jwt>` (optional `&accent=%23b83b28`).
 
-### Standard Error Shape
+---
+
+## Standard Error Format (All Endpoints)
+
+Every non-2xx error response returns `{ "error": { "code": "...", "message": "..." } }`:
+
+| Status | `error.code` Example | When Returned |
+| :--- | :--- | :--- |
+| `400` | `BAD_REQUEST` | Invalid JSON, missing required field, invalid query param, or image > 3 MB. |
+| `401` | `UNAUTHORIZED` | Missing/invalid `x-dueback-key`, `Authorization: Bearer`, `x-console-password`, or expired widget JWT. |
+| `403` | `FORBIDDEN` | Valid widget JWT attempting to access/mutate a `caseId` it was not minted for. |
+| `404` | `NOT_FOUND` | Case, order, or product ID does not exist. |
+| `409` | `CONFLICT` | Invalid state transition (e.g., invalid/short UTR on `confirm-credit`, or optimistic `version` conflict). |
+| `503` | `CONFIG_MISSING` | Production (`NODE_ENV=production`) missing `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, or required auth secret. |
+
+**Example Error Response (`401 Unauthorized` / `409 Conflict` / `503 Service Unavailable`)**
 ```json
 {
-  "ok": false,
-  "error": "Unauthorized: invalid or missing API key."
+  "error": {
+    "code": "UNAUTHORIZED",
+    "message": "Invalid or missing x-dueback-key credential."
+  }
+}
+```
+
+```json
+{
+  "error": {
+    "code": "CONFLICT",
+    "message": "Deterministic matcher requires a valid 12-22 character alphanumeric UTR/RRN before closing a case."
+  }
+}
+```
+
+```json
+{
+  "error": {
+    "code": "CONFIG_MISSING",
+    "message": "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required in production."
+  }
 }
 ```
 
@@ -38,35 +74,31 @@
 ## 1. Marketplace / Server Endpoints (`x-dueback-key` or `Authorization: Bearer`)
 
 ### `POST /api/v1/products/sync`
-Upserts catalog product metadata used by return-photo evidence comparison.
+Accepts a JSON array of `Product` objects and upserts each record by `id`.
 
 **Request**
 ```json
-{
-  "marketplaceId": "MKT-BAZAARNORTH",
-  "products": [
-    {
-      "id": "PROD-LAMP-01",
-      "title": "Handloom Brass Desk Lamp",
-      "description": "Brushed brass table lamp with woven cotton shade, 220V.",
-      "category": "Home Lighting",
-      "brand": "Kaveri Studio",
-      "priceInr": 4999,
-      "imageUrls": ["https://cdn.bazaarnorth.example/products/lamp-01.jpg"],
-      "attributes": {
-        "color": "Antique Brass",
-        "material": "Solid Brass",
-        "sku": "KS-LAMP-4999"
-      }
+[
+  {
+    "id": "PROD-LAMP-01",
+    "title": "Handloom Brass Desk Lamp",
+    "description": "Brushed brass table lamp with woven cotton shade, 220V.",
+    "category": "Home Lighting",
+    "brand": "Kaveri Studio",
+    "priceInr": 4999,
+    "imageUrls": ["https://cdn.bazaarnorth.example/products/lamp-01.jpg"],
+    "attributes": {
+      "color": "Antique Brass",
+      "material": "Solid Brass",
+      "sku": "KS-LAMP-4999"
     }
-  ]
-}
+  }
+]
 ```
 
 **Response (`200 OK`)**
 ```json
 {
-  "ok": true,
   "syncedCount": 1,
   "productIds": ["PROD-LAMP-01"]
 }
@@ -125,7 +157,8 @@ Records or updates an order snapshot before/during a refund or return.
 ---
 
 ### `POST /api/v1/cases`
-Opens a return/refund case and runs deterministic break classification.
+Opens a return/refund case and runs deterministic break classification.  
+**Idempotency:** Unique per `(marketplaceId, orderId)`. The first call creates the case and returns **`201 Created`**. Calling `POST /api/v1/cases` again with the same `(marketplaceId, orderId)` does **not** create a duplicate—it returns the existing `Case` with **`200 OK`**.
 
 **Request**
 ```json
@@ -147,10 +180,9 @@ Opens a return/refund case and runs deterministic break classification.
 }
 ```
 
-**Response (`201 Created`)**
+**Response (`201 Created` on first call; `200 OK` on idempotent replay)**
 ```json
 {
-  "ok": true,
   "case": {
     "id": "RF-2026-4999",
     "orderId": "ORD-88412",
@@ -189,18 +221,26 @@ Opens a return/refund case and runs deterministic break classification.
 
 ---
 
-### `GET /api/v1/cases/:id`
-Fetches a single `Case` by case ID (`RF-...`).
+### `GET /api/v1/cases/:id?since=<version>`
+Fetches a single `Case` by ID (`RF-...`).
+- If `since` is supplied and matches `case.version` (`case.version <= Number(since)`), returns **`304 Not Modified`** with an empty body.
+- Otherwise returns **`200 OK`** with `{ "case": Case }`.
 
-**Response (`200 OK`)**
+**Request**
+```http
+GET /api/v1/cases/RF-2026-4999?since=1 HTTP/1.1
+x-dueback-key: <DEMO_API_KEY>
+```
+
+**Response (`304 Not Modified` when `version === 1`, or `200 OK` when updated)**
 ```json
 {
-  "ok": true,
   "case": {
     "id": "RF-2026-4999",
     "orderId": "ORD-88412",
-    "status": "break_detected",
-    "version": 1
+    "status": "escalated",
+    "version": 2,
+    "updatedAt": "2026-12-11T10:15:00+05:30"
   }
 }
 ```
@@ -217,7 +257,6 @@ Lists cases filtered by optional query params:
 **Response (`200 OK`)**
 ```json
 {
-  "ok": true,
   "cases": [],
   "total": 0,
   "serverTime": "2026-12-11T12:00:00.000Z"
@@ -230,7 +269,7 @@ Lists cases filtered by optional query params:
 Mints a short-lived signed widget JWT (`caseId`, `customerId`, `marketplaceId`, `exp`) for `/embed`.
 
 > **Aliases & Legacy:**
-> - `POST /api/v1/sessions` remains supported as an alias.
+> - `POST /api/v1/sessions` stays as an alias.
 > - `POST /api/v1/refunds` is legacy and retained for backward compatibility with ShopKart/CLI.
 
 **Request**
@@ -241,11 +280,19 @@ Mints a short-lived signed widget JWT (`caseId`, `customerId`, `marketplaceId`, 
 }
 ```
 
+**Decoded JWT Claims**
+```json
+{
+  "caseId": "RF-2026-4999",
+  "customerId": "CUST-1001",
+  "marketplaceId": "MKT-BAZAARNORTH",
+  "exp": 1797018000
+}
+```
+
 **Response (`201 Created`)**
 ```json
 {
-  "ok": true,
-  "caseId": "RF-2026-4999",
   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   "expiresAt": "2026-12-11T12:30:00.000Z",
   "embedUrl": "/embed?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
@@ -258,18 +305,20 @@ Mints a short-lived signed widget JWT (`caseId`, `customerId`, `marketplaceId`, 
 
 Widget page entry: `GET /embed?token=<widget_jwt>&accent=%231d4ed8`
 
-### `GET /api/v1/embed/cases/:id?since=`
-Fetches the shopper-safe case view for the `caseId` bound inside the widget JWT (`since` filters `eventLog` or short-circuits unchanged updates).
+### `GET /api/v1/embed/cases/:id?since=<version>`
+Fetches the shopper-safe `Case` for the `caseId` bound inside the widget JWT (`403 Forbidden` if `:id` does not match `claims.caseId`).
+- If `since` is supplied and `case.version <= Number(since)`, returns **`304 Not Modified`** with an empty body.
+- Otherwise returns **`200 OK`** with `{ "case": Case }`.
 
 **Response (`200 OK`)**
 ```json
 {
-  "ok": true,
   "case": {
     "id": "RF-2026-4999",
     "orderId": "ORD-88412",
     "amountInr": 4999,
     "status": "break_detected",
+    "version": 1,
     "threeStates": {
       "initiated": { "done": true, "timestamp": "04 Dec, 10:14 IST", "note": "Cancellation confirmed." },
       "processed": { "done": true, "timestamp": "05 Dec, 14:22 IST", "note": "Short code UTR40912883 logged." },
@@ -283,7 +332,7 @@ Fetches the shopper-safe case view for the `caseId` bound inside the widget JWT 
 ---
 
 ### `POST /api/v1/embed/cases/:id/evidence`
-Submits customer SMS/statement text or a return photo (max **3 MB** decoded image size). Runs `analyzeEvidence()` (`src/server/ai`) for extraction/comparison, then runs deterministic rules to decide whether the case closes or remains open.
+Submits customer SMS/statement text or a return photo (max **3 MB** decoded image size; `400 BAD_REQUEST` if exceeded). Calls `analyzeEvidence()` (`src/server/ai`) for extraction/comparison, then runs deterministic rules to decide whether the case closes or stays open.
 
 **Request (`bank_sms`)**
 ```json
@@ -303,12 +352,17 @@ Submits customer SMS/statement text or a return photo (max **3 MB** decoded imag
 }
 ```
 
-**Response (`200 OK`)**
+**Response (`200 OK`) — `{ case, evidence: EvidenceResult }`**
 ```json
 {
-  "ok": true,
-  "autoResolved": true,
-  "evidenceResult": {
+  "case": {
+    "id": "RF-2026-4999",
+    "status": "resolved",
+    "overdue": false,
+    "version": 2,
+    "updatedAt": "2026-12-11T12:00:00.000Z"
+  },
+  "evidence": {
     "evidenceId": "EV-1765454400000",
     "caseId": "RF-2026-4999",
     "type": "bank_sms",
@@ -319,11 +373,6 @@ Submits customer SMS/statement text or a return photo (max **3 MB** decoded imag
     "summary": "Extracted amount ₹4,999 · reference 634590128841 · credit phrasing present",
     "provider": "fixtures",
     "analyzedAt": "2026-12-11T12:00:00.000Z"
-  },
-  "case": {
-    "id": "RF-2026-4999",
-    "status": "resolved",
-    "version": 2
   }
 }
 ```
@@ -334,15 +383,41 @@ Submits customer SMS/statement text or a return photo (max **3 MB** decoded imag
 
 All endpoints under `/api/v1/console/*` require `x-console-password: <DEMO_CONSOLE_PASSWORD>`.
 
-### `GET /api/v1/console/cases`
-Lists all cases in the operations queue (optional `?status=&breakType=&overdue=`).
+### `GET /api/v1/console/cases?filter=stuck|overdue|resolved`
+Lists cases using the same `Case` shape as `GET /api/v1/cases/:id`, supporting `?filter=stuck|overdue|resolved`:
+- `stuck`: open/non-resolved cases where a break is detected (`breakType !== "none"` and `status !== "resolved"`)
+- `overdue`: cases where `overdue === true` and `status !== "resolved"`
+- `resolved`: cases where `status === "resolved"`
 
 **Response (`200 OK`)**
 ```json
 {
-  "ok": true,
-  "cases": [],
-  "total": 3,
+  "cases": [
+    {
+      "id": "RF-2026-4999",
+      "orderId": "ORD-88412",
+      "marketplaceId": "MKT-BAZAARNORTH",
+      "customerId": "CUST-1001",
+      "customerName": "Ananya Deshmukh",
+      "customerEmail": "ananya.d@customer.example",
+      "sellerId": "SELL-201",
+      "sellerName": "Kaveri Studio.example",
+      "productId": "PROD-LAMP-01",
+      "itemName": "Handloom Brass Desk Lamp",
+      "amountInr": 4999,
+      "paymentMethod": "upi",
+      "reasonCode": "not_received",
+      "phase": "refund",
+      "status": "break_detected",
+      "overdue": false,
+      "deadlineAt": "2026-12-13T09:43:00+05:30",
+      "version": 1,
+      "createdAt": "2026-12-04T10:14:00+05:30",
+      "updatedAt": "2026-12-11T09:43:00+05:30",
+      "daysElapsed": 7
+    }
+  ],
+  "total": 1,
   "serverTime": "2026-12-11T12:00:00.000Z"
 }
 ```
@@ -362,7 +437,6 @@ Dispatches the deterministic SLA escalation notice to the holding party and tran
 **Response (`200 OK`)**
 ```json
 {
-  "ok": true,
   "case": {
     "id": "RF-2026-4999",
     "status": "escalated",
@@ -374,7 +448,7 @@ Dispatches the deterministic SLA escalation notice to the holding party and tran
 ---
 
 ### `POST /api/v1/console/cases/:id/confirm-credit`
-Verifies a 12–22 character alphanumeric NPCI UTR/RRN and resolves the case (`status: "resolved"`). Rejects invalid/truncated references with `422 Unprocessable Entity`.
+Verifies a 12–22 character alphanumeric NPCI UTR/RRN and resolves the case (`status: "resolved"`). Rejects invalid/truncated references with `409 Conflict` (`CONFLICT`).
 
 **Request**
 ```json
@@ -386,7 +460,6 @@ Verifies a 12–22 character alphanumeric NPCI UTR/RRN and resolves the case (`s
 **Response (`200 OK`)**
 ```json
 {
-  "ok": true,
   "case": {
     "id": "RF-2026-4999",
     "status": "resolved",
@@ -412,7 +485,6 @@ Logs an agent request for customer bank SMS or return photo evidence.
 **Response (`200 OK`)**
 ```json
 {
-  "ok": true,
   "case": {
     "id": "RF-2026-4999",
     "version": 2
@@ -436,7 +508,6 @@ Sets or clears `deadlineAt` (`ISO 8601 | null`) with an audit reason.
 **Response (`200 OK`)**
 ```json
 {
-  "ok": true,
   "case": {
     "id": "RF-2026-4999",
     "deadlineAt": "2026-12-13T18:00:00+05:30",
@@ -448,7 +519,7 @@ Sets or clears `deadlineAt` (`ISO 8601 | null`) with an audit reason.
 ---
 
 ### `POST /api/v1/console/widget-token`
-Mints a widget token from the agent desk using only `{ caseId }` (resolves `customerId` and `marketplaceId` from the stored case).
+Mints a widget token from the agent desk using `{ caseId }` (resolves `customerId` and `marketplaceId` from the stored case).
 
 **Request**
 ```json
@@ -460,8 +531,6 @@ Mints a widget token from the agent desk using only `{ caseId }` (resolves `cust
 **Response (`201 Created`)**
 ```json
 {
-  "ok": true,
-  "caseId": "RF-2026-4999",
   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   "expiresAt": "2026-12-11T12:30:00.000Z",
   "embedUrl": "/embed?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
@@ -476,7 +545,6 @@ Returns deterministic risk scoring rows (`RiskRow[]`) for customers or sellers.
 **Response (`200 OK`)**
 ```json
 {
-  "ok": true,
   "rows": [
     {
       "id": "CUST-1001",
@@ -507,7 +575,6 @@ Advances the demo clock by `hours` to test SLA deadline expiry and `overdue` tra
 **Response (`200 OK`)**
 ```json
 {
-  "ok": true,
   "advancedHours": 49,
   "overdueCaseIds": ["RF-2026-4999", "RF-2026-4812"]
 }
@@ -521,7 +588,6 @@ Resets demo cases and risk rows back to seed fixtures.
 **Response (`200 OK`)**
 ```json
 {
-  "ok": true,
-  "resetCount": 3
+  "resetCount": 4
 }
 ```

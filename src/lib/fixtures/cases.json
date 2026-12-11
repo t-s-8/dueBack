@@ -456,5 +456,132 @@
         "ruleId": "RULE-PNC-04"
       }
     ]
+  },
+  {
+    "id": "RF-2026-5018",
+    "orderId": "ORD-89045",
+    "marketplaceId": "MKT-BAZAARNORTH",
+    "customerId": "CUST-1005",
+    "customerName": "Priya Nair",
+    "customerEmail": "priya.n@customer.example",
+    "sellerId": "SELL-204",
+    "sellerName": "Kanso Home.example",
+    "productId": "PROD-KTL-04",
+    "itemName": "Matte Steel Electric Kettle",
+    "amountInr": 3499,
+    "paymentMethod": "upi",
+    "reasonCode": "defective",
+    "phase": "refund",
+    "createdAt": "2026-12-10T11:30:00+05:30",
+    "updatedAt": "2026-12-10T11:35:00+05:30",
+    "deadlineAt": "2026-12-12T11:30:00+05:30",
+    "daysElapsed": 1,
+    "status": "opened",
+    "overdue": false,
+    "version": 1,
+    "threeStates": {
+      "initiated": {
+        "done": true,
+        "timestamp": "10 Dec, 11:30 IST",
+        "note": "Defective item return approved and Rs 3,499 refund opened on BazaarNorth.example."
+      },
+      "processed": {
+        "done": false,
+        "note": "Within standard 48-hour seller & gateway processing window."
+      },
+      "credited": {
+        "done": false,
+        "note": "Awaiting gateway settlement and issuing bank credit."
+      }
+    },
+    "parties": [
+      {
+        "party": "marketplace",
+        "name": "BazaarNorth.example",
+        "isSimulated": false,
+        "claim": "Order #ORD-89045 return approved for defective unit; refund opened.",
+        "referenceCode": "ORD-89045",
+        "timestamp": "10 Dec, 11:30 IST",
+        "proofStrength": "verified"
+      },
+      {
+        "party": "seller",
+        "name": "Kanso Home.example",
+        "isSimulated": false,
+        "claim": "Refund queued in merchant payout batch.",
+        "timestamp": "10 Dec, 11:35 IST",
+        "proofStrength": "partial"
+      },
+      {
+        "party": "gateway",
+        "name": "PayBridge Rail (Simulated)",
+        "isSimulated": true,
+        "claim": "Awaiting seller refund instruction within T+2 window.",
+        "timestamp": "10 Dec, 11:35 IST",
+        "proofStrength": "missing"
+      },
+      {
+        "party": "acquiring_bank",
+        "name": "Indus Merchant Bank (Simulated)",
+        "isSimulated": true,
+        "claim": "No settlement batch received yet.",
+        "timestamp": "10 Dec, 11:35 IST",
+        "proofStrength": "missing"
+      },
+      {
+        "party": "issuing_bank",
+        "name": "Deccan Citizen Bank (Simulated)",
+        "isSimulated": true,
+        "claim": "No inward credit yet; within statutory T+2 window.",
+        "timestamp": "10 Dec, 11:35 IST",
+        "proofStrength": "missing"
+      }
+    ],
+    "evidence": [
+      {
+        "id": "EV-5018-1",
+        "sourceParty": "marketplace",
+        "type": "order_record",
+        "title": "Marketplace Defective Return Approval",
+        "rawSnippet": "Order #ORD-89045 return approved (reason=defective) · Refund initiated for Rs 3,499",
+        "extractedRef": "ORD-89045",
+        "extractedAmountInr": 3499,
+        "timestamp": "10 Dec, 11:30 IST",
+        "confidence": 0.99,
+        "verifiedByRules": true
+      }
+    ],
+    "ruleMatch": {
+      "ruleId": "RULE-OPEN-00",
+      "version": "v1.0",
+      "effectiveDate": "2026-04-01",
+      "sourceCitation": "RBI Harmonised TAT for Failed Transactions · Standard T+2 Window",
+      "breakType": "none",
+      "holdingParty": null,
+      "contradictionSummary": "Healthy in-progress refund within its initial 48-hour processing window; no break detected.",
+      "deadlineHours": 48
+    },
+    "escalation": {
+      "recipientParty": "seller",
+      "recipientDesk": "Kanso Home.example Finance Operations",
+      "subject": "Advisory [48h Window]: Order #ORD-89045 (Rs 3,499) Opened",
+      "body": "Case File: #RF-2026-5018 | Order: #ORD-89045 | Amount: Rs 3,499\nNo break detected. Standard 48-hour processing deadline expires 12 Dec 2026, 11:30 IST.",
+      "requiredAttachments": [
+        "Return approval receipt (ORD-89045)"
+      ],
+      "deadlineLabel": "48 hours · Within SLA window"
+    },
+    "plainLanguageSummary": "Your Rs 3,499 refund for the defective kettle was just opened on 10 Dec and is moving normally within the 48-hour processing window.",
+    "eventLog": [
+      {
+        "id": "LOG-5018-1",
+        "caseId": "RF-2026-5018",
+        "seq": 1,
+        "timestamp": "10 Dec, 11:30 IST",
+        "actor": "customer",
+        "action": "Case Opened",
+        "detail": "Defective return approved for Order #ORD-89045 (Rs 3,499); 48h SLA timer started."
+      }
+    ]
   }
 ]
