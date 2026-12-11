@@ -1,0 +1,80 @@
+[
+  {
+    "id": "CUST-1001",
+    "name": "Ananya Deshmukh",
+    "type": "customer",
+    "tier": "TRUSTED",
+    "score": 92,
+    "orders90": 14,
+    "refunds90": 1,
+    "reasons": [
+      "Low 90-day refund ratio (7.1%)",
+      "Bank statement debit record verified against marketplace order"
+    ]
+  },
+  {
+    "id": "CUST-1002",
+    "name": "Rohan Kulkarni",
+    "type": "customer",
+    "tier": "WATCH",
+    "score": 68,
+    "orders90": 8,
+    "refunds90": 3,
+    "reasons": [
+      "Elevated 90-day return rate (37.5%)",
+      "Zero duplicate claims; seller missing rail UTR"
+    ]
+  },
+  {
+    "id": "CUST-1004",
+    "name": "Devika Nair",
+    "type": "customer",
+    "tier": "INSUFFICIENT_HISTORY",
+    "score": 50,
+    "orders90": 1,
+    "refunds90": 1,
+    "reasons": [
+      "Fewer than 3 completed orders in 90-day window",
+      "Standard deterministic rail verification applies"
+    ]
+  },
+  {
+    "id": "SELL-201",
+    "name": "Kaveri Studio.example",
+    "type": "seller",
+    "tier": "WATCH",
+    "score": 64,
+    "orders90": 120,
+    "refunds90": 14,
+    "reasons": [
+      "Supplied truncated 11-char UTR code on ORD-88412",
+      "Acquiring bank batch acknowledgment pending"
+    ]
+  },
+  {
+    "id": "SELL-202",
+    "name": "Veda Peripherals.example",
+    "type": "seller",
+    "tier": "REVIEW_REQUIRED",
+    "score": 31,
+    "orders90": 85,
+    "refunds90": 19,
+    "reasons": [
+      "22.4% refund rate in 90 days",
+      "Marked refund processed with null rail reference; 24h SLA breached"
+    ]
+  },
+  {
+    "id": "SELL-203",
+    "name": "LoomHouse.example",
+    "type": "seller",
+    "tier": "TRUSTED",
+    "score": 95,
+    "orders90": 240,
+    "refunds90": 6,
+    "reasons": [
+      "Low 90-day refund ratio (2.5%)",
+      "Consistent 12-digit NPCI UTR settlement compliance"
+    ]
+  }
+]

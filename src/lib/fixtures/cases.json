@@ -1,0 +1,460 @@
+[
+  {
+    "id": "RF-2026-4999",
+    "orderId": "ORD-88412",
+    "marketplaceId": "MKT-BAZAARNORTH",
+    "customerId": "CUST-1001",
+    "customerName": "Ananya Deshmukh",
+    "customerEmail": "ananya.d@customer.example",
+    "sellerId": "SELL-201",
+    "sellerName": "Kaveri Studio.example",
+    "productId": "PROD-LAMP-01",
+    "itemName": "Handloom Brass Desk Lamp",
+    "amountInr": 4999,
+    "paymentMethod": "upi",
+    "reasonCode": "not_received",
+    "phase": "refund",
+    "createdAt": "2026-12-04T10:14:00+05:30",
+    "updatedAt": "2026-12-11T09:43:00+05:30",
+    "deadlineAt": "2026-12-13T09:43:00+05:30",
+    "daysElapsed": 7,
+    "status": "break_detected",
+    "overdue": false,
+    "version": 1,
+    "threeStates": {
+      "initiated": {
+        "done": true,
+        "timestamp": "04 Dec, 10:14 IST",
+        "note": "Cancellation confirmed on BazaarNorth.example; Rs 4,999 refund opened."
+      },
+      "processed": {
+        "done": true,
+        "timestamp": "05 Dec, 14:22 IST",
+        "note": "Seller & gateway marked refund Paid with short code UTR40912883."
+      },
+      "credited": {
+        "done": false,
+        "note": "Zero matching credit posted in Deccan Citizen Bank ledger after T+5 days."
+      }
+    },
+    "parties": [
+      {
+        "party": "marketplace",
+        "name": "BazaarNorth.example",
+        "isSimulated": false,
+        "claim": "Order #ORD-88412 cancelled before dispatch. Refund request handed to seller.",
+        "referenceCode": "ORD-88412",
+        "timestamp": "04 Dec, 10:14 IST",
+        "proofStrength": "verified"
+      },
+      {
+        "party": "seller",
+        "name": "Kaveri Studio.example",
+        "isSimulated": false,
+        "claim": "Refund marked Paid on merchant portal.",
+        "referenceCode": "UTR40912883",
+        "timestamp": "05 Dec, 11:05 IST",
+        "proofStrength": "partial"
+      },
+      {
+        "party": "gateway",
+        "name": "PayBridge Rail (Simulated)",
+        "isSimulated": true,
+        "claim": "Settlement batch PBG-9921 dispatched to acquiring partner.",
+        "referenceCode": "PBG-9921-RF",
+        "timestamp": "05 Dec, 14:22 IST",
+        "proofStrength": "partial"
+      },
+      {
+        "party": "acquiring_bank",
+        "name": "Indus Merchant Bank (Simulated)",
+        "isSimulated": true,
+        "claim": "Batch file acknowledged; outbound NPCI UTR not returned to merchant.",
+        "referenceCode": "PENDING-UTR",
+        "timestamp": "06 Dec, 09:30 IST",
+        "proofStrength": "contradiction"
+      },
+      {
+        "party": "issuing_bank",
+        "name": "Deccan Citizen Bank (Simulated)",
+        "isSimulated": true,
+        "claim": "No inward credit of Rs 4,999 matching reference UTR40912883.",
+        "timestamp": "11 Dec, 12:00 IST",
+        "proofStrength": "missing"
+      }
+    ],
+    "evidence": [
+      {
+        "id": "EV-4999-1",
+        "sourceParty": "marketplace",
+        "type": "order_record",
+        "title": "Marketplace Cancellation Receipt",
+        "rawSnippet": "Order #ORD-88412 cancelled pre-ship · Refund authorised for Rs 4,999",
+        "extractedRef": "ORD-88412",
+        "extractedAmountInr": 4999,
+        "timestamp": "04 Dec, 10:14 IST",
+        "confidence": 0.99,
+        "verifiedByRules": true
+      },
+      {
+        "id": "EV-4999-2",
+        "sourceParty": "seller",
+        "type": "seller_webhook",
+        "title": "Seller Refund Paid Webhook",
+        "rawSnippet": "Status=PAID, ref=UTR40912883 (11 chars — truncated, missing 12+ digit NPCI tail)",
+        "extractedRef": "UTR40912883",
+        "extractedAmountInr": 4999,
+        "timestamp": "05 Dec, 11:05 IST",
+        "confidence": 0.88,
+        "verifiedByRules": false
+      },
+      {
+        "id": "EV-4999-3",
+        "sourceParty": "customer",
+        "type": "bank_statement",
+        "title": "Customer Bank Statement Extract (04–11 Dec)",
+        "rawSnippet": "01 Dec DR Rs 4,999.00 BAZAARNORTH · 04–11 Dec: 0 CR entries for Rs 4,999",
+        "extractedAmountInr": 4999,
+        "timestamp": "11 Dec, 09:42 IST",
+        "confidence": 0.96,
+        "verifiedByRules": true
+      }
+    ],
+    "ruleMatch": {
+      "ruleId": "RULE-PNC-04",
+      "version": "v2.1",
+      "effectiveDate": "2026-04-01",
+      "sourceCitation": "RBI Harmonised TAT for Failed Transactions · E-Commerce Settlement Schedule",
+      "breakType": "paid_not_credited",
+      "holdingParty": "acquiring_bank",
+      "contradictionSummary": "Seller and gateway report Paid with 11-character reference UTR40912883, which fails 12-digit NPCI UTR validation and has zero credit match at Deccan Citizen Bank after 7 days.",
+      "deadlineHours": 48
+    },
+    "escalation": {
+      "recipientParty": "acquiring_bank",
+      "recipientDesk": "Indus Merchant Bank Nodal & PayBridge Settlement Desk",
+      "subject": "Action Required [48h SLA]: Uncredited Refund Rs 4,999 · Order #ORD-88412 · Invalid Ref UTR40912883",
+      "body": "To: Indus Merchant Bank Merchant Settlement & PayBridge Rail Reconciliation Desk\n\nCase File: #RF-2026-4999 | Order: #ORD-88412 | Amount: Rs 4,999\nRule Triggered: RULE-PNC-04 (v2.1, effective 2026-04-01)\n\nFindings:\n1. BazaarNorth.example confirmed cancellation on 04 Dec 2026.\n2. Seller supplied truncated code UTR40912883 alongside gateway batch PBG-9921-RF.\n3. Issuing bank ledger (Deccan Citizen Bank) shows zero inward credit through 11 Dec 2026 (T+7).\n\nRequired Action within 48 hours:\nRelease the held settlement or supply a verified 12-to-22 character NPCI UTR/RRN confirming credit to the customer account.",
+      "requiredAttachments": [
+        "Order cancellation receipt (ORD-88412)",
+        "Gateway batch export (PBG-9921-RF)",
+        "Customer bank statement extract (04–11 Dec)"
+      ],
+      "deadlineLabel": "48 hours · Statutory TAT elapsed"
+    },
+    "plainLanguageSummary": "Your Rs 4,999 refund was marked paid by the seller on 5 Dec, but the reference code is incomplete and never reached your bank. The funds remain between the payment gateway and acquiring bank.",
+    "eventLog": [
+      {
+        "id": "LOG-1",
+        "caseId": "RF-2026-4999",
+        "seq": 1,
+        "timestamp": "04 Dec, 10:14 IST",
+        "actor": "customer",
+        "action": "Case Opened",
+        "detail": "Refund not received after cancellation of Order #ORD-88412 (Rs 4,999)."
+      },
+      {
+        "id": "LOG-2",
+        "caseId": "RF-2026-4999",
+        "seq": 2,
+        "timestamp": "11 Dec, 09:42 IST",
+        "actor": "customer",
+        "action": "Evidence Verified",
+        "detail": "Bank statement extract parsed: Rs 4,999 original debit confirmed, 0 credit entries."
+      },
+      {
+        "id": "LOG-3",
+        "caseId": "RF-2026-4999",
+        "seq": 3,
+        "timestamp": "11 Dec, 09:43 IST",
+        "actor": "rules_engine",
+        "action": "Break Detected · Paid, not credited",
+        "detail": "Fired RULE-PNC-04 (v2.1): Ref UTR40912883 failed 12-char UTR check; acquiring bank flagged.",
+        "ruleId": "RULE-PNC-04"
+      }
+    ]
+  },
+  {
+    "id": "RF-2026-4812",
+    "orderId": "ORD-87104",
+    "marketplaceId": "MKT-BAZAARNORTH",
+    "customerId": "CUST-1002",
+    "customerName": "Rohan Kulkarni",
+    "customerEmail": "rohan.k@customer.example",
+    "sellerId": "SELL-202",
+    "sellerName": "Veda Peripherals.example",
+    "productId": "PROD-KBD-02",
+    "itemName": "Modular Mechanical Keyboard",
+    "amountInr": 8490,
+    "paymentMethod": "card",
+    "reasonCode": "defective",
+    "phase": "return",
+    "createdAt": "2026-12-06T16:20:00+05:30",
+    "updatedAt": "2026-12-10T18:00:00+05:30",
+    "deadlineAt": "2026-12-10T18:00:00+05:30",
+    "daysElapsed": 5,
+    "status": "escalated",
+    "overdue": true,
+    "version": 2,
+    "threeStates": {
+      "initiated": {
+        "done": true,
+        "timestamp": "06 Dec, 16:20 IST",
+        "note": "Return picked up and verified."
+      },
+      "processed": {
+        "done": true,
+        "timestamp": "07 Dec, 12:00 IST",
+        "note": "Seller marked refund processed internally without generating rail UTR."
+      },
+      "credited": {
+        "done": false,
+        "note": "Awaiting proof of rail submission."
+      }
+    },
+    "parties": [
+      {
+        "party": "marketplace",
+        "name": "BazaarNorth.example",
+        "isSimulated": false,
+        "claim": "Return inspected; refund obligation active.",
+        "referenceCode": "ORD-87104",
+        "timestamp": "06 Dec, 16:20 IST",
+        "proofStrength": "verified"
+      },
+      {
+        "party": "seller",
+        "name": "Veda Peripherals.example",
+        "isSimulated": false,
+        "claim": "Marked \"Refund Processed\" in seller ERP; no UTR or RRN attached.",
+        "timestamp": "07 Dec, 12:00 IST",
+        "proofStrength": "contradiction"
+      },
+      {
+        "party": "gateway",
+        "name": "RazorRail Mock (Simulated)",
+        "isSimulated": true,
+        "claim": "No refund API call received for ORD-87104.",
+        "timestamp": "11 Dec, 11:00 IST",
+        "proofStrength": "missing"
+      },
+      {
+        "party": "acquiring_bank",
+        "name": "Coastal Merchant Bank (Simulated)",
+        "isSimulated": true,
+        "claim": "No instruction received.",
+        "timestamp": "11 Dec, 11:00 IST",
+        "proofStrength": "missing"
+      },
+      {
+        "party": "issuing_bank",
+        "name": "Metro Union Bank (Simulated)",
+        "isSimulated": true,
+        "claim": "No credit received.",
+        "timestamp": "11 Dec, 11:00 IST",
+        "proofStrength": "missing"
+      }
+    ],
+    "evidence": [
+      {
+        "id": "EV-4812-1",
+        "sourceParty": "seller",
+        "type": "seller_webhook",
+        "title": "Seller ERP Status Update",
+        "rawSnippet": "status=PROCESSED · transaction_ref=null",
+        "extractedAmountInr": 8490,
+        "timestamp": "07 Dec, 12:00 IST",
+        "confidence": 0.94,
+        "verifiedByRules": false
+      }
+    ],
+    "ruleMatch": {
+      "ruleId": "RULE-NOREF-02",
+      "version": "v1.8",
+      "effectiveDate": "2026-01-15",
+      "sourceCitation": "Marketplace Seller SLA §4.2 · Mandatory Rail Reference Policy",
+      "breakType": "no_reference",
+      "holdingParty": "seller",
+      "contradictionSummary": "Seller claims refund processed, but gateway rail received zero API calls and no UTR/RRN exists.",
+      "deadlineHours": 24
+    },
+    "escalation": {
+      "recipientParty": "seller",
+      "recipientDesk": "Veda Peripherals.example Finance Operations",
+      "subject": "OVERDUE [24h SLA]: Missing UTR/RRN for Order #ORD-87104 (Rs 8,490)",
+      "body": "To: Veda Peripherals.example Finance Ops\n\nRule RULE-NOREF-02 (v1.8) flagged Order #ORD-87104.\nRefund was marked processed on 07 Dec without a rail reference, and RazorRail Mock confirms zero refund instructions received.\n\nSubmit a valid gateway refund ID + UTR within 24 hours or marketplace escrow offset applies.",
+      "requiredAttachments": [
+        "Return pickup proof",
+        "Gateway zero-instruction log"
+      ],
+      "deadlineLabel": "Overdue by 6 hours",
+      "sentAt": "09 Dec, 18:00 IST"
+    },
+    "plainLanguageSummary": "The seller marked your Rs 8,490 refund as processed, but never submitted a payment reference to the gateway. Escalated to seller finance.",
+    "eventLog": [
+      {
+        "id": "LOG-4812-1",
+        "caseId": "RF-2026-4812",
+        "seq": 1,
+        "timestamp": "09 Dec, 17:45 IST",
+        "actor": "rules_engine",
+        "action": "Break Detected · No reference",
+        "detail": "Fired RULE-NOREF-02: transaction_ref is null; gateway confirms zero instruction.",
+        "ruleId": "RULE-NOREF-02"
+      },
+      {
+        "id": "LOG-4812-2",
+        "caseId": "RF-2026-4812",
+        "seq": 2,
+        "timestamp": "09 Dec, 18:00 IST",
+        "actor": "support_agent",
+        "action": "Escalation Dispatched",
+        "detail": "Sent 24h SLA notice to Veda Peripherals.example Finance Operations."
+      }
+    ]
+  },
+  {
+    "id": "RF-2026-4410",
+    "orderId": "ORD-83910",
+    "marketplaceId": "MKT-BAZAARNORTH",
+    "customerId": "CUST-1003",
+    "customerName": "Siddharth Verma",
+    "customerEmail": "siddharth.v@customer.example",
+    "sellerId": "SELL-203",
+    "sellerName": "LoomHouse.example",
+    "productId": "PROD-BLNK-03",
+    "itemName": "Merino Wool Travel Blanket",
+    "amountInr": 3150,
+    "paymentMethod": "netbanking",
+    "reasonCode": "wrong_item",
+    "phase": "refund",
+    "createdAt": "2026-12-01T11:00:00+05:30",
+    "updatedAt": "2026-12-05T08:40:00+05:30",
+    "deadlineAt": null,
+    "daysElapsed": 4,
+    "status": "resolved",
+    "overdue": false,
+    "version": 3,
+    "threeStates": {
+      "initiated": {
+        "done": true,
+        "timestamp": "01 Dec, 11:00 IST",
+        "note": "Cancellation confirmed."
+      },
+      "processed": {
+        "done": true,
+        "timestamp": "03 Dec, 15:20 IST",
+        "note": "Gateway issued UTR 633801945112 after escalation."
+      },
+      "credited": {
+        "done": true,
+        "timestamp": "05 Dec, 08:40 IST",
+        "note": "Issuing bank confirmed Rs 3,150 credit."
+      }
+    },
+    "parties": [
+      {
+        "party": "marketplace",
+        "name": "BazaarNorth.example",
+        "isSimulated": false,
+        "claim": "Cancelled.",
+        "referenceCode": "ORD-83910",
+        "timestamp": "01 Dec, 11:00 IST",
+        "proofStrength": "verified"
+      },
+      {
+        "party": "seller",
+        "name": "LoomHouse.example",
+        "isSimulated": false,
+        "claim": "Refund settled.",
+        "referenceCode": "633801945112",
+        "timestamp": "03 Dec, 15:20 IST",
+        "proofStrength": "verified"
+      },
+      {
+        "party": "gateway",
+        "name": "PayBridge Rail (Simulated)",
+        "isSimulated": true,
+        "claim": "Settled with verified UTR 633801945112.",
+        "referenceCode": "633801945112",
+        "timestamp": "03 Dec, 15:20 IST",
+        "proofStrength": "verified"
+      },
+      {
+        "party": "acquiring_bank",
+        "name": "Indus Merchant Bank (Simulated)",
+        "isSimulated": true,
+        "claim": "Cleared.",
+        "referenceCode": "633801945112",
+        "timestamp": "04 Dec, 10:00 IST",
+        "proofStrength": "verified"
+      },
+      {
+        "party": "issuing_bank",
+        "name": "Deccan Citizen Bank (Simulated)",
+        "isSimulated": true,
+        "claim": "Credited Rs 3,150 via UTR 633801945112.",
+        "referenceCode": "633801945112",
+        "timestamp": "05 Dec, 08:40 IST",
+        "proofStrength": "verified"
+      }
+    ],
+    "evidence": [
+      {
+        "id": "EV-4410-1",
+        "sourceParty": "issuing_bank",
+        "type": "bank_statement",
+        "title": "Issuing Bank Credit Confirmation",
+        "rawSnippet": "05 Dec CR Rs 3,150.00 REF 633801945112 BAZAARNORTH REFUND",
+        "extractedRef": "633801945112",
+        "extractedAmountInr": 3150,
+        "timestamp": "05 Dec, 08:40 IST",
+        "confidence": 0.99,
+        "verifiedByRules": true
+      }
+    ],
+    "ruleMatch": {
+      "ruleId": "RULE-PNC-04",
+      "version": "v2.1",
+      "effectiveDate": "2026-04-01",
+      "sourceCitation": "RBI Harmonised TAT for Failed Transactions",
+      "breakType": "none",
+      "holdingParty": null,
+      "contradictionSummary": "Resolved: Verified 12-digit UTR 633801945112 matched at issuing bank; no active break.",
+      "deadlineHours": 48
+    },
+    "escalation": {
+      "recipientParty": "acquiring_bank",
+      "recipientDesk": "Indus Merchant Bank Nodal Desk",
+      "subject": "Resolved: Order #ORD-83910 (Rs 3,150)",
+      "body": "Closed upon confirmed credit UTR 633801945112.",
+      "requiredAttachments": [
+        "Issuing bank credit confirmation"
+      ],
+      "deadlineLabel": "Closed on confirmed credit",
+      "sentAt": "03 Dec, 12:10 IST"
+    },
+    "plainLanguageSummary": "Your Rs 3,150 refund was confirmed credited to Deccan Citizen Bank on 5 Dec under UTR 633801945112.",
+    "eventLog": [
+      {
+        "id": "LOG-4410-1",
+        "caseId": "RF-2026-4410",
+        "seq": 1,
+        "timestamp": "03 Dec, 12:10 IST",
+        "actor": "support_agent",
+        "action": "Escalation Dispatched",
+        "detail": "Sent 48h SLA escalation to Indus Merchant Bank."
+      },
+      {
+        "id": "LOG-4410-2",
+        "caseId": "RF-2026-4410",
+        "seq": 2,
+        "timestamp": "05 Dec, 08:40 IST",
+        "actor": "bank_mock",
+        "action": "Credit Confirmed · Case Resolved",
+        "detail": "UTR 633801945112 verified for Rs 3,150 at Deccan Citizen Bank.",
+        "ruleId": "RULE-PNC-04"
+      }
+    ]
+  }
+]

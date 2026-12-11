@@ -1,0 +1,33 @@
+{
+  "bank_sms_credit_match": {
+    "signal": "credit_confirmed",
+    "extractedRef": "634590128841",
+    "extractedAmountInr": 4999,
+    "confidence": 0.96,
+    "summary": "Extracted amount ₹4,999 · reference 634590128841 · credit phrasing present",
+    "provider": "fixtures"
+  },
+  "bank_sms_debit_only": {
+    "signal": "debit_present",
+    "extractedAmountInr": 4999,
+    "confidence": 0.66,
+    "summary": "Extracted amount ₹4,999 · debit entry only — no credit found",
+    "provider": "fixtures"
+  },
+  "return_photo_match": {
+    "signal": "photo_match",
+    "confidence": 0.91,
+    "summary": "Fixture comparison: item visual attributes match Handloom Brass Desk Lamp product metadata.",
+    "matchedProductAttributes": ["Antique Brass finish", "Woven cotton shade", "SKU label intact"],
+    "discrepancies": [],
+    "provider": "fixtures"
+  },
+  "return_photo_mismatch": {
+    "signal": "photo_mismatch",
+    "confidence": 0.87,
+    "summary": "Fixture comparison: visible item differs from expected product specifications.",
+    "matchedProductAttributes": ["Outer shipping carton"],
+    "discrepancies": ["Wrong color/material observed vs. product attributes"],
+    "provider": "fixtures"
+  }
+}
