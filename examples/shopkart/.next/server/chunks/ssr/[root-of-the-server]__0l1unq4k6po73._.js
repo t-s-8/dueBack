@@ -1,0 +1,3 @@
+module.exports=[(()=>{"use strict";return[12993,(a,b,c)=>{b.exports=a.r(18622)},44459,(a,b,c)=>{b.exports=a.r(12993).vendored["react-rsc"].ReactJsxRuntime},99423,a=>{var b=a.i(44459);a.s(["default",0,function({children:a}){return(0,b.jsx)("html",{lang:"en",children:(0,b.jsx)("body",{children:a})})},"metadata",0,{title:"ShopKart — My Orders",description:"ShopKart online order history"}])}]})(),18622,(a,b,c)=>{b.exports=a.x("next/dist/compiled/next-server/app-page-turbo.runtime.prod.js",()=>require("next/dist/compiled/next-server/app-page-turbo.runtime.prod.js"))},94487,function(a){a.n(a.i(99423))}];
+
+//# sourceMappingURL=%5Broot-of-the-server%5D__0l1unq4k6po73._.js.map
