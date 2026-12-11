@@ -948,6 +948,30 @@ export interface CreateCaseInput {
   evidenceText?: string;
 }
 
+export type BankDirection = 'credit' | 'debit' | 'unknown';
+export type EvidenceBankSignal = 'credit_confirmed' | 'debit_present' | 'unknown';
+
+export function mapBankDirection(d: BankDirection): EvidenceBankSignal {
+  if (d === 'credit') return 'credit_confirmed';
+  if (d === 'debit') return 'debit_present';
+  return 'unknown';
+}
+
+export function unmapBankDirection(
+  signal: EvidenceBankSignal | 'photo_match' | 'photo_mismatch'
+): BankDirection {
+  if (signal === 'credit_confirmed') return 'credit';
+  if (signal === 'debit_present') return 'debit';
+  return 'unknown';
+}
+
+export interface PhotoEvidenceInput {
+  sameProductLikelihood: number;
+  brandMatch?: boolean;
+  colorMatch?: boolean;
+  modelMatch?: boolean;
+}
+
 export interface ApplyEvidenceInput {
   type?: 'bank_sms' | 'bank_statement' | 'return_photo';
   sourceLabel?: string;
@@ -955,10 +979,12 @@ export interface ApplyEvidenceInput {
   fileName?: string;
   extractedRef?: string;
   extractedAmountInr?: number;
+  direction?: BankDirection;
   signal?: 'credit_confirmed' | 'debit_present' | 'photo_match' | 'photo_mismatch' | 'unknown';
   confidence?: number;
   sameProductLikelihood?: number;
   modelMatch?: boolean;
+  photo?: PhotoEvidenceInput;
 }
 
 export interface EscalateInput {
@@ -1043,13 +1069,18 @@ const RULE_TABLE: Record<
   },
 };
 
-function resolveNow(now?: Date | string): Date {
-  if (now instanceof Date) return new Date(now.getTime());
-  if (typeof now === 'string') {
+function resolveNow(now: Date | string): Date {
+  if (now instanceof Date) {
+    if (Number.isNaN(now.getTime())) {
+      throw new Error('Invalid `now` Date provided to dueback-engine');
+    }
+    return new Date(now.getTime());
+  }
+  if (typeof now === 'string' && now.trim()) {
     const parsed = new Date(now);
     if (!Number.isNaN(parsed.getTime())) return parsed;
   }
-  return new Date();
+  throw new Error('Explicit `now` timestamp is required in dueback-engine');
 }
 
 function formatIstStamp(d: Date): string {
@@ -1099,7 +1130,7 @@ function makeEvent(
   };
 }
 
-export function toCase(c: Case | RefundCase, now?: Date | string): Case {
+export function toCase(c: Case | RefundCase, now: Date | string): Case {
   if ('marketplaceId' in c && 'version' in c) {
     return c;
   }
@@ -1233,7 +1264,7 @@ function classifyCreateRule(input: CreateCaseInput):
 /**
  * Pure case creation. Requires counterparties explicitly and never embeds hardcoded merchant names.
  */
-export function createCase(input: CreateCaseInput, now?: Date | string): EngineOutcome {
+export function createCase(input: CreateCaseInput, now: Date | string): EngineOutcome {
   const nowDate = resolveNow(now);
   const iso = nowDate.toISOString();
   const stamp = formatIstStamp(nowDate);
@@ -1692,7 +1723,7 @@ export function createCase(input: CreateCaseInput, now?: Date | string): EngineO
 export function applyEvidence(
   rawCase: Case | RefundCase,
   input: ApplyEvidenceInput,
-  now?: Date | string
+  now: Date | string
 ): EngineOutcome {
   const nowDate = resolveNow(now);
   const c = toCase(rawCase, nowDate);
@@ -1713,9 +1744,14 @@ export function applyEvidence(
   const evidenceType = input.type ?? 'bank_sms';
 
   if (evidenceType === 'return_photo') {
+    const sameProductLikelihood = input.photo?.sameProductLikelihood ?? input.sameProductLikelihood;
+    const modelMatch = input.photo?.modelMatch ?? input.modelMatch;
+    const brandMatch = input.photo?.brandMatch;
+    const colorMatch = input.photo?.colorMatch;
+
     const isMismatch =
-      (typeof input.sameProductLikelihood === 'number' && input.sameProductLikelihood < 0.4) ||
-      input.modelMatch === false ||
+      (typeof sameProductLikelihood === 'number' && sameProductLikelihood < 0.4) ||
+      modelMatch === false ||
       input.signal === 'photo_mismatch';
 
     const newEv: EvidenceItem = {
@@ -1725,13 +1761,13 @@ export function applyEvidence(
       title: input.sourceLabel ?? 'Customer Return Photo',
       rawSnippet:
         input.text?.trim() ||
-        `Photo ${input.fileName ?? 'return-photo'} (likelihood=${input.sameProductLikelihood ?? 'n/a'}, modelMatch=${String(input.modelMatch ?? 'n/a')})`,
+        `Photo ${input.fileName ?? 'return-photo'} (likelihood=${sameProductLikelihood ?? 'n/a'}, modelMatch=${String(modelMatch ?? 'n/a')})`,
       timestamp: stamp,
       confidence:
         typeof input.confidence === 'number'
           ? input.confidence
-          : typeof input.sameProductLikelihood === 'number'
-            ? input.sameProductLikelihood
+          : typeof sameProductLikelihood === 'number'
+            ? sameProductLikelihood
             : isMismatch
               ? 0.35
               : 0.9,
@@ -1747,13 +1783,15 @@ export function applyEvidence(
         nowDate,
         'rules_engine',
         'EVIDENCE_MISMATCH · Routed to Human Review',
-        `${mismatchReason} (sameProductLikelihood=${String(input.sameProductLikelihood ?? 'n/a')}, modelMatch=${String(input.modelMatch ?? 'n/a')})`,
+        `${mismatchReason} (sameProductLikelihood=${String(sameProductLikelihood ?? 'n/a')}, modelMatch=${String(modelMatch ?? 'n/a')})`,
         c.ruleMatch.ruleId,
         {
           flag: 'EVIDENCE_MISMATCH',
           humanReviewRequired: true,
-          sameProductLikelihood: input.sameProductLikelihood,
-          modelMatch: input.modelMatch,
+          sameProductLikelihood,
+          modelMatch,
+          brandMatch,
+          colorMatch,
         }
       );
 
@@ -1797,8 +1835,10 @@ export function applyEvidence(
       'Return photo recorded for review; photo evidence never automatically approves or rejects a refund.',
       c.ruleMatch.ruleId,
       {
-        sameProductLikelihood: input.sameProductLikelihood,
-        modelMatch: input.modelMatch,
+        sameProductLikelihood,
+        modelMatch,
+        brandMatch,
+        colorMatch,
       }
     );
 
@@ -1833,7 +1873,11 @@ export function applyEvidence(
   const parsed = rawText ? extractEvidenceFromText(rawText) : undefined;
   const extractedRef = (input.extractedRef ?? parsed?.extractedRef)?.trim().toUpperCase();
   const extractedAmountInr = input.extractedAmountInr ?? parsed?.extractedAmountInr;
-  const signal = input.signal ?? parsed?.signal ?? 'unknown';
+  const signal =
+    input.signal ??
+    (input.direction ? mapBankDirection(input.direction) : undefined) ??
+    parsed?.signal ??
+    'unknown';
   const confidence = input.confidence ?? parsed?.confidence ?? 0.5;
   const summary =
     parsed?.summary ??
@@ -1966,8 +2010,8 @@ export function applyEvidence(
  */
 export function escalate(
   rawCase: Case | RefundCase,
-  input: EscalateInput = {},
-  now?: Date | string
+  input: EscalateInput,
+  now: Date | string
 ): EngineOutcome {
   const nowDate = resolveNow(now);
   const c = toCase(rawCase, nowDate);
@@ -2038,7 +2082,7 @@ export function escalate(
 export function confirmCredit(
   rawCase: Case | RefundCase,
   input: ConfirmCreditInput,
-  now?: Date | string
+  now: Date | string
 ): EngineOutcome {
   const nowDate = resolveNow(now);
   const c = toCase(rawCase, nowDate);
@@ -2126,8 +2170,8 @@ export function confirmCredit(
  */
 export function markOverdue(
   rawCase: Case | RefundCase,
-  input: MarkOverdueInput = {},
-  now?: Date | string
+  input: MarkOverdueInput,
+  now: Date | string
 ): EngineOutcome {
   const nowDate = resolveNow(now);
   const c = toCase(rawCase, nowDate);
@@ -2258,12 +2302,12 @@ export function markOverdue(
  */
 export function toggleOverdue(
   rawCase: Case | RefundCase,
-  now?: Date | string
+  now: Date | string
 ): EngineOutcome {
   const nowDate = resolveNow(now);
   const c = toCase(rawCase, nowDate);
   if (!c.overdue) {
-    return markOverdue(c, undefined, nowDate);
+    return markOverdue(c, {}, nowDate);
   }
 
   if (c.status === 'resolved' || c.status === 'closed_unresolved') {
@@ -2319,7 +2363,7 @@ export function toggleOverdue(
 export function closeUnresolved(
   rawCase: Case | RefundCase,
   input: CloseUnresolvedInput,
-  now?: Date | string
+  now: Date | string
 ): EngineOutcome {
   const nowDate = resolveNow(now);
   const c = toCase(rawCase, nowDate);

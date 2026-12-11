@@ -6,8 +6,10 @@ import {
   confirmCredit,
   createCase,
   escalate,
+  mapBankDirection,
   markOverdue,
   toggleOverdue,
+  unmapBankDirection,
   type CounterpartiesInput,
 } from '@/lib/dueback-engine';
 
@@ -281,6 +283,63 @@ describe('Dueback pure engine (A1)', () => {
       expect(match.autoResolved).toBe(false);
       expect(match.case.status).toBe('opened');
       expect(match.case.threeStates.credited.done).toBe(false);
+    });
+
+    it('accepts optional photo object with modelMatch undefined and likelihood 0.2 and flags EVIDENCE_MISMATCH', () => {
+      const base = createCase(makeBaseInput({ phase: 'return' }), FIXED_NOW).case;
+      const res = applyEvidence(
+        base,
+        {
+          type: 'return_photo',
+          fileName: 'unclear-photo.jpg',
+          photo: {
+            sameProductLikelihood: 0.2,
+            brandMatch: true,
+            colorMatch: false,
+          },
+        },
+        FIXED_NOW
+      );
+      expect(res.ok).toBe(true);
+      expect(res.code).toBe('EVIDENCE_MISMATCH');
+      expect(res.case.status).toBe('opened');
+      expect(res.case.ruleMatch.unclearReason).toContain('EVIDENCE_MISMATCH');
+      expect(res.events[0].action).toContain('EVIDENCE_MISMATCH');
+      expect(res.events[0].metadata).toMatchObject({
+        flag: 'EVIDENCE_MISMATCH',
+        humanReviewRequired: true,
+        sameProductLikelihood: 0.2,
+        brandMatch: true,
+        colorMatch: false,
+      });
+    });
+  });
+
+  describe('mapBankDirection and unmapBankDirection', () => {
+    it('maps bank directions to evidence signals and back, and feeds applyEvidence', () => {
+      expect(mapBankDirection('credit')).toBe('credit_confirmed');
+      expect(mapBankDirection('debit')).toBe('debit_present');
+      expect(mapBankDirection('unknown')).toBe('unknown');
+
+      expect(unmapBankDirection('credit_confirmed')).toBe('credit');
+      expect(unmapBankDirection('debit_present')).toBe('debit');
+      expect(unmapBankDirection('unknown')).toBe('unknown');
+      expect(unmapBankDirection('photo_match')).toBe('unknown');
+
+      const opened = createCase(makeBaseInput({ breakType: 'paid_not_credited' }), FIXED_NOW).case;
+      const res = applyEvidence(
+        opened,
+        {
+          type: 'bank_sms',
+          extractedRef: '634590128841',
+          extractedAmountInr: 4999,
+          direction: 'credit',
+        },
+        FIXED_NOW
+      );
+      expect(res.ok).toBe(true);
+      expect(res.autoResolved).toBe(true);
+      expect(res.case.status).toBe('resolved');
     });
   });
 
