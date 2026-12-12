@@ -232,6 +232,26 @@ export function createSupabaseRepos(url: string, serviceRoleKey: string): RepoBu
       const row = data as OrderRow;
       return (row.data as Order) ?? order;
     },
+    async upsertMany(items) {
+      if (!items.length) return [];
+      const rows = items.map((order) => ({
+        id: order.id,
+        marketplace_id: order.marketplaceId,
+        customer_id: order.customerId,
+        seller_id: order.sellerId,
+        product_id: order.productId,
+        amount_inr: Math.round(order.amountInr),
+        payment_method: order.paymentMethod,
+        placed_at: order.placedAt,
+        data: order,
+      }));
+      const { data, error } = await client
+        .from('orders')
+        .upsert(rows, { onConflict: 'id' })
+        .select('data');
+      if (error) throw new Error(`Supabase orders.upsertMany failed: ${error.message}`);
+      return ((data ?? []) as { data: Order }[]).map((r) => r.data);
+    },
     async findById(marketplaceId, orderId) {
       const { data, error } = await client
         .from('orders')
@@ -244,6 +264,15 @@ export function createSupabaseRepos(url: string, serviceRoleKey: string): RepoBu
       if (!data) return null;
       const row = data as OrderRow;
       return (row.data as Order) ?? null;
+    },
+    async listByMarketplace(marketplaceId) {
+      const { data, error } = await client
+        .from('orders')
+        .select('data')
+        .eq('marketplace_id', marketplaceId);
+
+      if (error) throw new Error(`Supabase orders.listByMarketplace failed: ${error.message}`);
+      return ((data ?? []) as { data: Order }[]).map((r) => r.data);
     },
   };
 
@@ -336,6 +365,28 @@ export function createSupabaseRepos(url: string, serviceRoleKey: string): RepoBu
       }
 
       return { case: (data as { data: Case }).data, created: true };
+    },
+    async upsertMany(items) {
+      if (!items.length) return;
+      const rows: CaseRow[] = items.map((c) => ({
+        id: c.id,
+        marketplace_id: c.marketplaceId,
+        customer_id: c.customerId,
+        seller_id: c.sellerId,
+        order_id: c.orderId,
+        status: c.status,
+        break_type: c.ruleMatch.breakType,
+        deadline_at: c.deadlineAt,
+        overdue: c.overdue,
+        version: c.version,
+        data: c,
+        created_at: c.createdAt,
+        updated_at: c.updatedAt,
+      }));
+      const { error } = await client
+        .from('cases')
+        .upsert(rows, { onConflict: 'marketplace_id,order_id' });
+      if (error) throw new Error(`Supabase cases.upsertMany failed: ${error.message}`);
     },
     async saveWithVersion(c, expectedVersion) {
       const { data, error } = await client

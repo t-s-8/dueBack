@@ -122,9 +122,25 @@ export function createMemoryRepos(): RepoBundle {
       state.orders.set(compositeKey(order.marketplaceId, order.id), copy);
       return clone(copy);
     },
+    async upsertMany(items) {
+      const out: Order[] = [];
+      for (const item of items) {
+        const copy = clone(item);
+        state.orders.set(compositeKey(item.marketplaceId, item.id), copy);
+        out.push(clone(copy));
+      }
+      return out;
+    },
     async findById(marketplaceId, orderId) {
       const found = state.orders.get(compositeKey(marketplaceId, orderId));
       return found ? clone(found) : null;
+    },
+    async listByMarketplace(marketplaceId) {
+      const out: Order[] = [];
+      for (const o of state.orders.values()) {
+        if (o.marketplaceId === marketplaceId) out.push(clone(o));
+      }
+      return out;
     },
   };
 
@@ -173,6 +189,11 @@ export function createMemoryRepos(): RepoBundle {
       const copy = clone(c);
       state.cases.set(compositeKey(c.marketplaceId, c.id), copy);
       return { case: clone(copy), created: true };
+    },
+    async upsertMany(items) {
+      for (const c of items) {
+        state.cases.set(compositeKey(c.marketplaceId, c.id), clone(c));
+      }
     },
     async saveWithVersion(c, expectedVersion) {
       const key = compositeKey(c.marketplaceId, c.id);

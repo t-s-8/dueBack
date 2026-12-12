@@ -70,7 +70,9 @@ export interface ProductRepo {
 
 export interface OrderRepo {
   upsert(order: Order): Promise<Order>;
+  upsertMany?(orders: Order[]): Promise<Order[]>;
   findById(marketplaceId: string, orderId: string): Promise<Order | null>;
+  listByMarketplace(marketplaceId: string): Promise<Order[]>;
 }
 
 export interface CaseRepo {
@@ -78,6 +80,7 @@ export interface CaseRepo {
   findByOrderId(marketplaceId: string, orderId: string): Promise<Case | null>;
   list(filters: CaseFilters): Promise<Case[]>;
   createIdempotent(c: Case): Promise<{ case: Case; created: boolean }>;
+  upsertMany?(cases: Case[]): Promise<void>;
   saveWithVersion(c: Case, expectedVersion: number): Promise<Case>;
   deleteByMarketplace(marketplaceId: string): Promise<number>;
 }

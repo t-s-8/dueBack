@@ -80,14 +80,33 @@ export async function authenticateConsole(
   }
 
   const url = new URL(request.url);
-  const marketplaceId = url.searchParams.get('marketplaceId')?.trim() || DEFAULT_MARKETPLACE_ID;
-  const existing = await repos.marketplaces.findById(marketplaceId);
-  if (existing) return existing;
+  const explicitId = url.searchParams.get('marketplaceId')?.trim();
+  if (explicitId) {
+    const existing = await repos.marketplaces.findById(explicitId);
+    if (existing) return existing;
+    const defaultKey = getEnvApiKeys()[0] ?? 'demo-dueback-key';
+    return repos.marketplaces.upsert({
+      id: explicitId,
+      name: explicitId,
+      apiKey: defaultKey,
+      config: { clockOffsetHours: 0 },
+    });
+  }
+
+  for (const key of getEnvApiKeys()) {
+    const byKey = await repos.marketplaces.findByApiKey(key);
+    if (byKey) return byKey;
+  }
+
+  for (const candidateId of ['bazaarnorth', DEFAULT_MARKETPLACE_ID]) {
+    const byId = await repos.marketplaces.findById(candidateId);
+    if (byId) return byId;
+  }
 
   const defaultKey = getEnvApiKeys()[0] ?? 'demo-dueback-key';
   return repos.marketplaces.upsert({
-    id: marketplaceId,
-    name: marketplaceId === DEFAULT_MARKETPLACE_ID ? 'BazaarNorth.example' : marketplaceId,
+    id: DEFAULT_MARKETPLACE_ID,
+    name: 'BazaarNorth.example',
     apiKey: defaultKey,
     config: { clockOffsetHours: 0 },
   });
