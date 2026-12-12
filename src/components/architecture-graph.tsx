@@ -8,6 +8,7 @@ import {
   BackgroundVariant,
   Handle,
   MarkerType,
+  MiniMap,
   Position,
   ReactFlow,
   ReactFlowProvider,
@@ -21,6 +22,7 @@ import {
   ARCHITECTURE_EDGES,
   ARCHITECTURE_NODES,
   CATEGORY_META,
+  GUIDED_PRESETS,
   ROOT_NODE_ID,
   type ArchCategory,
   type ArchIconKey,
@@ -41,8 +43,8 @@ import {
   IconVerifiedSeal,
 } from './icons';
 
-const NODE_WIDTH = 300;
-const NODE_HEIGHT = 112;
+const NODE_WIDTH = 304;
+const NODE_HEIGHT = 122;
 
 interface ArchFlowNodeData extends Record<string, unknown> {
   def: ArchNodeDef;
@@ -87,14 +89,13 @@ function ArchNodeCard({ data }: NodeProps<ArchFlowNode>) {
         isSelected
           ? 'ring-2 ring-[var(--accent)] shadow-[var(--shadow-lift)]'
           : 'shadow-[var(--shadow-paper)] hover:shadow-[var(--shadow-lift)]'
-      } ${isDimmed ? 'opacity-35' : 'opacity-100'}`}
+      } ${isDimmed ? 'opacity-30' : 'opacity-100'}`}
       style={{
         width: NODE_WIDTH,
         minHeight: NODE_HEIGHT,
         border: `1px solid ${isSelected ? meta.accent : meta.border}`,
       }}
     >
-      {/* Subtle pulse ring on root node when nothing is expanded yet */}
       {isInitialHint && (
         <span
           className="pointer-events-none absolute -inset-1.5 rounded-[20px] border border-[var(--accent)] opacity-35 animate-pulse"
@@ -102,7 +103,6 @@ function ArchNodeCard({ data }: NodeProps<ArchFlowNode>) {
         />
       )}
 
-      {/* Top category hairline */}
       <div
         className="h-1 w-full rounded-t-[15px]"
         style={{ background: meta.accent }}
@@ -117,15 +117,18 @@ function ArchNodeCard({ data }: NodeProps<ArchFlowNode>) {
 
       <div className="p-4 flex flex-col justify-between gap-2.5">
         <div className="flex items-start justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-start gap-2.5 min-w-0">
             <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
               style={{ background: meta.softBg, border: `1px solid ${meta.border}` }}
             >
               {renderNodeIcon(def.icon, meta.accent)}
             </div>
             <div className="min-w-0">
-              <div className="font-serif text-[17px] leading-[1.15] text-[var(--ink)]">
+              <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-3)]">
+                {def.layer}
+              </div>
+              <div className="font-serif text-[17.5px] leading-[1.15] text-[var(--ink)] mt-0.5">
                 {def.title}
               </div>
               <div className="text-[11px] text-[var(--ink-2)] leading-snug mt-0.5">
@@ -216,7 +219,7 @@ function getDescendants(nodeId: string): Set<string> {
 function layoutGraph(nodes: ArchFlowNode[], edges: Edge[]): ArchFlowNode[] {
   const g = new dagre.graphlib.Graph();
   g.setDefaultEdgeLabel(() => ({}));
-  g.setGraph({ rankdir: 'LR', nodesep: 48, ranksep: 105, marginx: 40, marginy: 40 });
+  g.setGraph({ rankdir: 'LR', nodesep: 48, ranksep: 125, marginx: 40, marginy: 40 });
 
   for (const n of nodes) {
     g.setNode(n.id, { width: NODE_WIDTH, height: NODE_HEIGHT });
@@ -257,6 +260,18 @@ function ArchitectureGraphInner() {
         id: e.id,
         source: e.source,
         target: e.target,
+        label: e.label,
+        labelStyle: {
+          fill: dimmed ? 'rgba(24,26,29,0.28)' : '#4A4E54',
+          fontSize: 10,
+          fontFamily: 'var(--font-mono), monospace',
+        },
+        labelBgStyle: {
+          fill: '#FAF7F0',
+          fillOpacity: dimmed ? 0.5 : 0.92,
+        },
+        labelBgPadding: [6, 3] as [number, number],
+        labelBgBorderRadius: 6,
         type: 'smoothstep',
         animated: !dimmed,
         style: {
@@ -266,8 +281,8 @@ function ArchitectureGraphInner() {
         markerEnd: {
           type: MarkerType.ArrowClosed,
           color: dimmed ? 'rgba(24, 26, 29, 0.2)' : '#B83B28',
-          width: 16,
-          height: 16,
+          width: 15,
+          height: 15,
         },
       };
     });
@@ -295,15 +310,13 @@ function ArchitectureGraphInner() {
     };
   }, [visibleIds, expandedIds, selectedId, activeCategory]);
 
-  // Smoothly fit camera whenever expanded nodes change
   useEffect(() => {
     const id = requestAnimationFrame(() => {
-      fitView({ padding: 0.28, duration: 480, maxZoom: 1.05 });
+      fitView({ padding: 0.26, duration: 480, maxZoom: 1.05 });
     });
     return () => cancelAnimationFrame(id);
   }, [expandedIds, fitView]);
 
-  // Esc closes the inspector panel
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -353,10 +366,10 @@ function ArchitectureGraphInner() {
   const totalNodes = Object.keys(ARCHITECTURE_NODES).length;
 
   return (
-    <div className="relative w-full h-[calc(100svh-140px)] min-h-[560px] rounded-[24px] border border-[var(--line-strong)] bg-[var(--surface)] shadow-[var(--shadow-paper)] overflow-hidden">
+    <div className="relative w-full h-[calc(100svh-165px)] min-h-[580px] rounded-[24px] border border-[var(--line-strong)] bg-[var(--surface-2)] shadow-[var(--shadow-paper)] overflow-hidden">
       {/* Floating Control Toolbar */}
-      <div className="absolute top-4 left-4 right-4 z-20 flex flex-wrap items-center justify-between gap-3 pointer-events-none">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-2xl glass-strong px-3 py-2">
+      <div className="absolute top-4 left-4 right-4 z-20 flex flex-wrap items-center justify-between gap-2.5 pointer-events-none">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl glass-strong px-3 py-2">
           <button
             type="button"
             onClick={handleExpandAll}
@@ -372,6 +385,26 @@ function ArchitectureGraphInner() {
             <IconReset size={13} />
             <span>Reset</span>
           </button>
+
+          <span className="hidden lg:inline-block h-4 w-px bg-[var(--line)] mx-1" />
+
+          {/* Guided Judge Flow Presets */}
+          <div className="hidden lg:flex items-center gap-1.5">
+            {GUIDED_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  setExpandedIds(new Set(preset.expandedIds));
+                  setSelectedId(null);
+                  setActiveCategory(null);
+                }}
+                className="px-2.5 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] font-mono text-[11px] text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--accent-ink)] transition-colors cursor-pointer"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
 
           <span className="hidden sm:inline-block h-4 w-px bg-[var(--line)] mx-1" />
 
@@ -405,7 +438,7 @@ function ArchitectureGraphInner() {
         </div>
 
         {/* Category Legend / Filter */}
-        <div className="pointer-events-auto hidden md:flex items-center gap-1.5 rounded-2xl glass-strong px-3 py-2">
+        <div className="pointer-events-auto hidden xl:flex items-center gap-1 rounded-2xl glass-strong px-2.5 py-2">
           {(Object.keys(CATEGORY_META) as ArchCategory[]).map((cat) => {
             const meta = CATEGORY_META[cat];
             const active = activeCategory === cat;
@@ -414,7 +447,7 @@ function ArchitectureGraphInner() {
                 key={cat}
                 type="button"
                 onClick={() => setActiveCategory(active ? null : cat)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-mono text-[11px] transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-mono text-[10.5px] transition-all cursor-pointer ${
                   active
                     ? 'bg-[var(--ink)] text-[var(--page)]'
                     : 'text-[var(--ink-2)] hover:bg-[var(--surface-2)]'
@@ -431,12 +464,12 @@ function ArchitectureGraphInner() {
         </div>
       </div>
 
-      {/* Minimal Helper Hint when only root is shown */}
-      {expandedIds.size === 0 && (
-        <div className="pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 z-20 rounded-full glass-strong px-4 py-2 font-mono text-xs text-[var(--ink-2)]">
-          Click any node to expand the next layer · {visibleIds.size} of {totalNodes} visible
-        </div>
-      )}
+      {/* Bottom Status / Helper Pill */}
+      <div className="pointer-events-none absolute bottom-4 left-4 z-20 rounded-full glass-strong px-3.5 py-1.5 font-mono text-[11px] text-[var(--ink-2)]">
+        {expandedIds.size === 0
+          ? `Click any node to expand the next layer · 1 of ${totalNodes} visible`
+          : `${visibleIds.size} of ${totalNodes} components visible · click any node to inspect or toggle`}
+      </div>
 
       <ReactFlow
         nodes={flowNodes}
@@ -446,7 +479,7 @@ function ArchitectureGraphInner() {
         style={{ backgroundColor: '#EFEAE0' }}
         fitView
         fitViewOptions={{ padding: 0.3, maxZoom: 1 }}
-        minZoom={0.3}
+        minZoom={0.25}
         maxZoom={1.6}
         nodesDraggable={false}
         nodesConnectable={false}
@@ -459,22 +492,40 @@ function ArchitectureGraphInner() {
           size={1}
           color="rgba(24, 26, 29, 0.16)"
         />
+        {visibleIds.size > 4 && !selectedDef && (
+          <MiniMap
+            pannable
+            zoomable
+            nodeColor={(n) => {
+              const def = ARCHITECTURE_NODES[n.id];
+              return def ? CATEGORY_META[def.category].accent : '#181A1D';
+            }}
+            maskColor="rgba(239, 234, 224, 0.72)"
+            style={{
+              backgroundColor: '#FAF7F0',
+              border: '1px solid rgba(24, 26, 29, 0.18)',
+              borderRadius: '12px',
+            }}
+          />
+        )}
       </ReactFlow>
 
       {/* Slide-Over Detail Inspector Drawer */}
       {selectedDef && (
         <aside
           aria-label="Component details"
-          className="absolute top-20 right-4 bottom-4 w-[calc(100%-2rem)] sm:w-[370px] z-30 rounded-[20px] glass-strong border border-[var(--line-strong)] shadow-[var(--shadow-lift)] flex flex-col overflow-hidden"
+          className="absolute top-20 right-4 bottom-4 w-[calc(100%-2rem)] sm:w-[390px] z-30 rounded-[20px] glass-strong border border-[var(--line-strong)] shadow-[var(--shadow-lift)] flex flex-col overflow-hidden"
         >
           <div className="px-5 py-4 border-b border-[var(--line)] bg-[var(--surface-2)] flex items-start justify-between gap-3">
-            <div>
-              <span
-                className="font-mono text-[10px] uppercase tracking-[0.16em]"
-                style={{ color: CATEGORY_META[selectedDef.category].accent }}
-              >
-                {CATEGORY_META[selectedDef.category].label}
-              </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span
+                  className="font-mono text-[10px] uppercase tracking-[0.16em]"
+                  style={{ color: CATEGORY_META[selectedDef.category].accent }}
+                >
+                  {selectedDef.layer} · {CATEGORY_META[selectedDef.category].label}
+                </span>
+              </div>
               <h2 className="font-serif text-2xl text-[var(--ink)] leading-tight mt-0.5">
                 {selectedDef.title}
               </h2>
@@ -492,6 +543,10 @@ function ArchitectureGraphInner() {
           </div>
 
           <div className="p-5 space-y-5 overflow-y-auto archival-scroll flex-1">
+            <div className="rounded-xl px-3 py-2 bg-[var(--surface-2)] border border-[var(--line)] font-mono text-[11px] text-[var(--ink-2)] break-all">
+              {selectedDef.modulePath}
+            </div>
+
             <div className="space-y-1.5">
               <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-3)]">
                 Overview &amp; Responsibility
