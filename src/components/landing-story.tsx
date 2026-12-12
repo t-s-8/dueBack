@@ -1288,7 +1288,7 @@ export function LandingStory() {
                 <span>QUEUED EXTRACTION</span>
               </div>
               <p className="text-sm text-[var(--ink-2)] leading-relaxed">
-                Next.js customer &amp; agent surfaces → FastAPI case/rules engine → Postgres
+                Next.js customer &amp; agent surfaces → Next.js API case/rules engine → Postgres
                 append-only event log. Document extraction runs behind an asynchronous queue so a
                 slow model never blocks a case.
               </p>

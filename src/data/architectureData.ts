@@ -192,7 +192,7 @@ export const ARCHITECTURE_NODES: Record<string, ArchNodeDef> = {
     subtitle: 'Bearer keys & 30m scoped tokens',
     category: 'api',
     icon: 'stamp',
-    modulePath: 'src/server/auth.ts · src/lib/server-refunds.ts',
+    modulePath: 'src/server/auth.ts · src/server/case-service.ts',
     childrenIds: ['case-service'],
     overview:
       'Authenticates marketplace API keys (`DUEBACK_SECRET` / `DEMO_API_KEY`) via constant-time `timingSafeEqual`, console passwords (`x-console-password`), and 30-minute HMAC-SHA256 / `jose` HS256 embed tokens.',
@@ -249,7 +249,7 @@ export const ARCHITECTURE_NODES: Record<string, ArchNodeDef> = {
     subtitle: 'Idempotent upsert & version bump',
     category: 'engine',
     icon: 'verified',
-    modulePath: 'src/server/case-service.ts · src/lib/server-refunds.ts',
+    modulePath: 'src/server/case-service.ts · src/server/case-service.ts',
     childrenIds: ['repo-adapter', 'nch-escalation'],
     overview:
       'Coordinates case lifecycle transitions (`opened` → `awaiting_credit` → `resolved`), bumps optimistic `version` on every update, and emits append-only audit events with actor attribution.',
@@ -268,7 +268,7 @@ export const ARCHITECTURE_NODES: Record<string, ArchNodeDef> = {
     subtitle: 'Supabase primary + memory fallback',
     category: 'data',
     icon: 'chain',
-    modulePath: 'src/server/repos/* · src/lib/server-refunds.ts',
+    modulePath: 'src/server/repos/* · src/server/case-service.ts',
     childrenIds: ['supabase-db'],
     overview:
       'Clean storage abstraction that routes queries to Supabase Postgres when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are configured, or falls back safely to an in-memory `Map` in local/test runs.',
