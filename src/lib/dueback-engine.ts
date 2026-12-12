@@ -101,7 +101,7 @@ export interface EscalationDraft {
 export interface EventLogEntry {
   id: string;
   timestamp: string;
-  actor: 'rules_engine' | 'customer' | 'support_agent' | 'gateway_mock' | 'bank_mock' | 'ai_extractor';
+  actor: 'rules_engine' | 'customer' | 'seller' | 'support_agent' | 'gateway_mock' | 'bank_mock' | 'ai_extractor';
   action: string;
   detail: string;
   ruleId?: string;
@@ -1193,7 +1193,7 @@ function resolveNow(now: Date | string): Date {
   throw new Error('Explicit `now` timestamp is required in dueback-engine');
 }
 
-function formatIstStamp(d: Date): string {
+export function formatIstStamp(d: Date): string {
   const istMs = d.getTime() + 330 * 60 * 1000;
   const ist = new Date(istMs);
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1228,7 +1228,7 @@ function makeEvent(
   metadata?: Record<string, unknown>
 ): CaseEvent {
   return {
-    id: `LOG-${nowDate.getTime()}-${seq}`,
+    id: `LOG-${caseId}-${nowDate.getTime()}-${seq}`,
     caseId,
     seq,
     timestamp: formatIstStamp(nowDate),
@@ -1865,7 +1865,7 @@ export function applyEvidence(
       input.signal === 'photo_mismatch';
 
     const newEv: EvidenceItem = {
-      id: `EV-${nowDate.getTime()}-${seq}`,
+      id: `EV-${c.id}-${nowDate.getTime()}-${seq}`,
       sourceParty: 'customer',
       type: 'return_photo',
       title: input.sourceLabel ?? 'Customer Return Photo',
@@ -2007,7 +2007,7 @@ export function applyEvidence(
   const validCredit = hasValidUtr && hasAmount && amountMatches && isCredit;
 
   const newEv: EvidenceItem = {
-    id: `EV-${nowDate.getTime()}-${seq}`,
+    id: `EV-${c.id}-${nowDate.getTime()}-${seq}`,
     sourceParty: 'customer',
     type: evidenceType,
     title: input.sourceLabel ?? 'Customer Uploaded Evidence',

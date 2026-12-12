@@ -62,6 +62,28 @@ export async function authenticateMarketplace(
   throw new HttpError(401, 'unauthorized', 'Invalid API key.');
 }
 
+export async function resolveDefaultMarketplace(
+  repos: RepoBundle
+): Promise<MarketplaceRecord> {
+  for (const key of getEnvApiKeys()) {
+    const byKey = await repos.marketplaces.findByApiKey(key);
+    if (byKey) return byKey;
+  }
+
+  for (const candidateId of ['bazaarnorth', DEFAULT_MARKETPLACE_ID]) {
+    const byId = await repos.marketplaces.findById(candidateId);
+    if (byId) return byId;
+  }
+
+  const defaultKey = getEnvApiKeys()[0] ?? 'demo-dueback-key';
+  return repos.marketplaces.upsert({
+    id: DEFAULT_MARKETPLACE_ID,
+    name: 'BazaarNorth.example',
+    apiKey: defaultKey,
+    config: { clockOffsetHours: 0 },
+  });
+}
+
 export async function authenticateConsole(
   request: Request,
   repos: RepoBundle
@@ -80,17 +102,20 @@ export async function authenticateConsole(
   }
 
   const url = new URL(request.url);
-  const marketplaceId = url.searchParams.get('marketplaceId')?.trim() || DEFAULT_MARKETPLACE_ID;
-  const existing = await repos.marketplaces.findById(marketplaceId);
-  if (existing) return existing;
+  const explicitId = url.searchParams.get('marketplaceId')?.trim();
+  if (explicitId) {
+    const existing = await repos.marketplaces.findById(explicitId);
+    if (existing) return existing;
+    const defaultKey = getEnvApiKeys()[0] ?? 'demo-dueback-key';
+    return repos.marketplaces.upsert({
+      id: explicitId,
+      name: explicitId,
+      apiKey: defaultKey,
+      config: { clockOffsetHours: 0 },
+    });
+  }
 
-  const defaultKey = getEnvApiKeys()[0] ?? 'demo-dueback-key';
-  return repos.marketplaces.upsert({
-    id: marketplaceId,
-    name: marketplaceId === DEFAULT_MARKETPLACE_ID ? 'BazaarNorth.example' : marketplaceId,
-    apiKey: defaultKey,
-    config: { clockOffsetHours: 0 },
-  });
+  return resolveDefaultMarketplace(repos);
 }
 
 function getJwtSecretBytes(): Uint8Array {
@@ -130,21 +155,18 @@ export async function signWidgetToken(
   };
 }
 
-export async function verifyWidgetToken(
-  request: Request,
+export async function verifyWidgetTokenFromValue(
+  rawToken: string,
   expectedCaseId?: string
 ): Promise<WidgetJwtClaims> {
-  const auth = request.headers.get('authorization')?.trim() ?? '';
-  const match = auth.match(/^Bearer\s+(.+)$/i);
-  const rawToken = match?.[1]?.trim();
-
-  if (!rawToken) {
-    throw new HttpError(401, 'unauthorized', 'Missing Bearer widget JWT.');
+  const cleanToken = rawToken.trim();
+  if (!cleanToken) {
+    throw new HttpError(401, 'unauthorized', 'Missing widget JWT.');
   }
 
   let payload: Record<string, unknown>;
   try {
-    const verified = await jwtVerify(rawToken, getJwtSecretBytes(), {
+    const verified = await jwtVerify(cleanToken, getJwtSecretBytes(), {
       algorithms: ['HS256'],
     });
     payload = verified.payload as Record<string, unknown>;
@@ -170,4 +192,19 @@ export async function verifyWidgetToken(
   }
 
   return { caseId, customerId, marketplaceId, exp };
+}
+
+export async function verifyWidgetToken(
+  request: Request,
+  expectedCaseId?: string
+): Promise<WidgetJwtClaims> {
+  const auth = request.headers.get('authorization')?.trim() ?? '';
+  const match = auth.match(/^Bearer\s+(.+)$/i);
+  const rawToken = match?.[1]?.trim();
+
+  if (!rawToken) {
+    throw new HttpError(401, 'unauthorized', 'Missing Bearer widget JWT.');
+  }
+
+  return verifyWidgetTokenFromValue(rawToken, expectedCaseId);
 }

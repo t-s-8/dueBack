@@ -1,6 +1,44 @@
 import { Suspense } from 'react';
-import { getRefundByOrderId, verifySessionToken } from '@/lib/server-refunds';
-import { EmbedClient } from '@/components/embed-client';
+import { EmbedClient, type EmbedRefundPayload } from '@/components/embed-client';
+import { verifyWidgetTokenFromValue } from '@/server/auth';
+import { loadCaseWithOverdueRefresh } from '@/server/case-service';
+import { caseToEmbedPayload } from '@/server/refund-views';
+import { getRepos } from '@/server/repos';
+
+type EmbedLoadResult =
+  | { ok: true; orderId: string; initialRefund: EmbedRefundPayload | null }
+  | { ok: false; reason: string };
+
+async function loadEmbedSession(token: string): Promise<EmbedLoadResult> {
+  let claims: Awaited<ReturnType<typeof verifyWidgetTokenFromValue>>;
+  try {
+    claims = await verifyWidgetTokenFromValue(token);
+  } catch (err) {
+    return {
+      ok: false,
+      reason: err instanceof Error ? err.message : 'Invalid or expired session token.',
+    };
+  }
+
+  try {
+    const repos = getRepos();
+    const marketplace = await repos.marketplaces.findById(claims.marketplaceId);
+    if (!marketplace) {
+      return { ok: true, orderId: claims.caseId, initialRefund: null };
+    }
+    const loaded = await loadCaseWithOverdueRefresh(repos, marketplace, claims.caseId);
+    if (loaded.customerId !== claims.customerId) {
+      return { ok: false, reason: 'Widget token customer mismatch.' };
+    }
+    return {
+      ok: true,
+      orderId: loaded.orderId,
+      initialRefund: caseToEmbedPayload(loaded),
+    };
+  } catch {
+    return { ok: true, orderId: claims.caseId, initialRefund: null };
+  }
+}
 
 async function EmbedStatusCard({
   searchParams,
@@ -22,23 +60,21 @@ async function EmbedStatusCard({
     );
   }
 
-  const verification = await verifySessionToken(token);
-  if (!verification.valid) {
+  const resolved = await loadEmbedSession(token);
+  if (!resolved.ok) {
     return (
       <div className="space-y-2">
         <h1 className="font-serif text-2xl text-[var(--ink)]">Session unavailable</h1>
-        <p className="text-sm text-[var(--ink-2)]">{verification.reason}</p>
+        <p className="text-sm text-[var(--ink-2)]">{resolved.reason}</p>
       </div>
     );
   }
 
-  const refund = (await getRefundByOrderId(verification.orderId)) ?? null;
-
   return (
     <EmbedClient
       token={token}
-      orderId={verification.orderId}
-      initialRefund={refund}
+      orderId={resolved.orderId}
+      initialRefund={resolved.initialRefund}
       validAccent={validAccent}
     />
   );

@@ -147,6 +147,7 @@ const CaseSchema: z.ZodType<Case> = z.object({
       actor: z.enum([
         'rules_engine',
         'customer',
+        'seller',
         'support_agent',
         'gateway_mock',
         'bank_mock',

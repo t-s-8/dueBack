@@ -125,23 +125,27 @@ export async function ingestEmbedEvidence(
   }
 
   if (payload.type === 'return_photo') {
+    const isLiveAi = process.env.DEMO_AI_MODE === 'live';
     if (!payload.imageBase64?.trim()) {
-      throw new HttpError(400, 'bad_request', 'imageBase64 is required for return_photo evidence.');
-    }
-    const cleanB64 = payload.imageBase64.replace(/^data:[^;]+;base64,/i, '').trim();
-    const byteLength = Buffer.from(cleanB64, 'base64').byteLength;
-    if (byteLength === 0) {
-      throw new HttpError(400, 'bad_request', 'Invalid base64 image payload.');
-    }
-    if (byteLength > MAX_IMAGE_BYTES) {
-      throw new HttpError(400, 'bad_request', 'Return photo exceeds maximum 3 MB size limit.');
-    }
-    if (payload.mimeType && !ALLOWED_IMAGE_MIMES.has(payload.mimeType.toLowerCase())) {
-      throw new HttpError(
-        400,
-        'bad_request',
-        'Unsupported image mimeType. Allowed: image/jpeg, image/png, image/webp.'
-      );
+      if (isLiveAi || (!payload.fileName?.trim() && !payload.text?.trim())) {
+        throw new HttpError(400, 'bad_request', 'imageBase64 is required for return_photo evidence.');
+      }
+    } else {
+      const cleanB64 = payload.imageBase64.replace(/^data:[^;]+;base64,/i, '').trim();
+      const byteLength = Buffer.from(cleanB64, 'base64').byteLength;
+      if (byteLength === 0) {
+        throw new HttpError(400, 'bad_request', 'Invalid base64 image payload.');
+      }
+      if (byteLength > MAX_IMAGE_BYTES) {
+        throw new HttpError(400, 'bad_request', 'Return photo exceeds maximum 3 MB size limit.');
+      }
+      if (payload.mimeType && !ALLOWED_IMAGE_MIMES.has(payload.mimeType.toLowerCase())) {
+        throw new HttpError(
+          400,
+          'bad_request',
+          'Unsupported image mimeType. Allowed: image/jpeg, image/png, image/webp.'
+        );
+      }
     }
   }
 
@@ -172,7 +176,7 @@ export async function ingestEmbedEvidence(
 
   const now = getMarketplaceNow(marketplace, realNow);
   const aiEvent: CaseEvent = {
-    id: `LOG-${now.getTime()}-${current.eventLog.length + 1}`,
+    id: `LOG-${current.id}-${now.getTime()}-${current.eventLog.length + 1}`,
     caseId: current.id,
     seq: current.eventLog.length + 1,
     timestamp: now.toISOString(),
