@@ -196,3 +196,43 @@ export function IconReset({ size, ...rest }: IconProps) {
     </svg>
   );
 }
+
+/** Storefront awning & window. */
+export function IconStore({ active, size, ...rest }: IconProps) {
+  return (
+    <svg {...base(size, rest)}>
+      {active && <rect x="5" y="10" width="14" height="9" fill="currentColor" opacity="0.12" stroke="none" />}
+      <path d="M4 9.5 5.6 5h12.8L20 9.5" />
+      <path d="M4 9.5a2.4 2.4 0 0 0 4 1.6 2.4 2.4 0 0 0 4 0 2.4 2.4 0 0 0 4 0 2.4 2.4 0 0 0 4-1.6" />
+      <path d="M5.5 11.5V19h13v-7.5" />
+      <path d="M10 19v-4.5h4V19" />
+    </svg>
+  );
+}
+
+/** Plus / expand glyph. */
+export function IconPlus({ size, ...rest }: IconProps) {
+  return (
+    <svg {...base(size, rest)}>
+      <path d="M12 5.5v13M5.5 12h13" />
+    </svg>
+  );
+}
+
+/** Minus / collapse glyph. */
+export function IconMinus({ size, ...rest }: IconProps) {
+  return (
+    <svg {...base(size, rest)}>
+      <path d="M5.5 12h13" />
+    </svg>
+  );
+}
+
+/** Close X glyph. */
+export function IconClose({ size, ...rest }: IconProps) {
+  return (
+    <svg {...base(size, rest)}>
+      <path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5" />
+    </svg>
+  );
+}
