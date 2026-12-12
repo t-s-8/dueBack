@@ -116,7 +116,8 @@ export function EmbedClient({
   }
 
   const hasBankRef = Boolean(refund.bankReference && refund.bankReference.trim());
-  const isCreditProven = hasBankRef && Boolean(refund.creditConfirmedAt);
+  const isCreditProven =
+    Boolean(refund.creditConfirmedAt) && (refund.status === 'resolved' || hasBankRef);
 
   const timeline = [
     { label: 'Cancelled', time: refund.cancelledAt, done: Boolean(refund.cancelledAt) },
