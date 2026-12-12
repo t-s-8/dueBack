@@ -2,7 +2,7 @@
 
 import '@xyflow/react/dist/style.css';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -43,8 +43,8 @@ import {
   IconVerifiedSeal,
 } from './icons';
 
-const NODE_WIDTH = 308;
-const NODE_HEIGHT = 134;
+const NODE_WIDTH = 304;
+const NODE_HEIGHT = 122;
 
 interface ArchFlowNodeData extends Record<string, unknown> {
   def: ArchNodeDef;
@@ -116,7 +116,7 @@ function ArchNodeCard({ data }: NodeProps<ArchFlowNode>) {
         className="!w-2 !h-2 !border-0 !bg-[var(--ink-3)] opacity-60"
       />
 
-      <div className="p-4 flex flex-col justify-between gap-3">
+      <div className="p-4 flex flex-col justify-between gap-2.5">
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex items-start gap-2.5 min-w-0">
             <div
@@ -145,7 +145,7 @@ function ArchNodeCard({ data }: NodeProps<ArchFlowNode>) {
                 e.stopPropagation();
                 onToggleExpand(def.id);
               }}
-              className="nodrag nopan shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md font-mono text-[10px] font-medium cursor-pointer transition-colors"
+              className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md font-mono text-[10px] font-medium cursor-pointer transition-colors"
               style={{
                 background: isExpanded ? 'var(--ink)' : meta.softBg,
                 color: isExpanded ? 'var(--page)' : meta.accent,
@@ -166,14 +166,14 @@ function ArchNodeCard({ data }: NodeProps<ArchFlowNode>) {
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
+        <div className="flex items-center justify-between pt-2 border-t border-[var(--line)]">
           <span
-            className="font-mono text-[9.5px] uppercase tracking-[0.12em] whitespace-nowrap"
+            className="font-mono text-[9.5px] uppercase tracking-[0.14em]"
             style={{ color: meta.accent }}
           >
             {meta.label}
           </span>
-          <span className="font-mono text-[10px] text-[var(--ink-3)] truncate">
+          <span className="font-mono text-[10px] text-[var(--ink-3)]">
             {def.protocols[0] ?? 'Internal'}
           </span>
         </div>
@@ -226,7 +226,7 @@ function getDescendants(nodeId: string): Set<string> {
 function layoutGraph(nodes: ArchFlowNode[], edges: Edge[]): ArchFlowNode[] {
   const g = new dagre.graphlib.Graph();
   g.setDefaultEdgeLabel(() => ({}));
-  g.setGraph({ rankdir: 'LR', nodesep: 54, ranksep: 135, marginx: 48, marginy: 48 });
+  g.setGraph({ rankdir: 'LR', nodesep: 50, ranksep: 120, marginx: 40, marginy: 40 });
 
   for (const n of nodes) {
     g.setNode(n.id, { width: NODE_WIDTH, height: NODE_HEIGHT });
@@ -254,12 +254,14 @@ function ArchitectureGraphInner() {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<ArchCategory | null>(null);
+  const canvasWrapRef = useRef<HTMLDivElement>(null);
 
   const visibleIds = useMemo(() => computeVisibleIds(expandedIds), [expandedIds]);
 
-  const toggleNodeExpand = useCallback((nodeId: string) => {
+  const toggleExpand = useCallback((nodeId: string) => {
     const def = ARCHITECTURE_NODES[nodeId];
     if (!def || def.childrenIds.length === 0) return;
+
     setExpandedIds((prev) => {
       const next = new Set(prev);
       if (next.has(nodeId)) {
@@ -324,7 +326,7 @@ function ArchitectureGraphInner() {
           isSelected: selectedId === id,
           isDimmed: Boolean(activeCategory && def.category !== activeCategory),
           isInitialHint: isInitial && id === ROOT_NODE_ID,
-          onToggleExpand: toggleNodeExpand,
+          onToggleExpand: toggleExpand,
         },
       };
     });
@@ -333,15 +335,26 @@ function ArchitectureGraphInner() {
       flowNodes: layoutGraph(rawNodes, rawEdges),
       flowEdges: rawEdges,
     };
-  }, [visibleIds, expandedIds, selectedId, activeCategory, toggleNodeExpand]);
+  }, [visibleIds, expandedIds, selectedId, activeCategory, toggleExpand]);
 
-  // Refit camera smoothly whenever nodes expand/collapse OR inspector opens/closes
+  // Smoothly re-fit diagram whenever nodes expand/collapse or side panel opens/closes
   useEffect(() => {
     const timer = setTimeout(() => {
-      fitView({ padding: 0.24, duration: 420, maxZoom: 1.05 });
+      fitView({ padding: 0.22, duration: 420, maxZoom: 1.05 });
     }, 60);
     return () => clearTimeout(timer);
   }, [expandedIds, selectedId, fitView]);
+
+  // Also re-fit if canvas container resizes
+  useEffect(() => {
+    const el = canvasWrapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      fitView({ padding: 0.22, duration: 280, maxZoom: 1.05 });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fitView]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -353,18 +366,23 @@ function ArchitectureGraphInner() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Clicking a collapsed node expands it & opens inspector; clicking an expanded node inspects it without collapsing
   const handleNodeClick = useCallback(
     (_: React.MouseEvent, node: ArchFlowNode) => {
       const def = ARCHITECTURE_NODES[node.id];
       if (!def) return;
 
       setSelectedId(node.id);
-      // Expand on click if collapsed; keep expanded if already expanded so user can inspect cleanly
+
       if (def.childrenIds.length > 0 && !expandedIds.has(node.id)) {
-        toggleNodeExpand(node.id);
+        setExpandedIds((prev) => {
+          const next = new Set(prev);
+          next.add(node.id);
+          return next;
+        });
       }
     },
-    [expandedIds, toggleNodeExpand]
+    [expandedIds]
   );
 
   const handleExpandAll = () => {
@@ -384,9 +402,9 @@ function ArchitectureGraphInner() {
   const totalNodes = Object.keys(ARCHITECTURE_NODES).length;
 
   return (
-    <div className="rounded-[24px] border border-[var(--line-strong)] bg-[var(--surface)] shadow-[var(--shadow-paper)] overflow-hidden flex flex-col">
-      {/* Dedicated Top Toolbar (never overlaps the graph canvas) */}
-      <div className="px-4 py-3 bg-[var(--surface)] border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
+    <div className="w-full rounded-[24px] border border-[var(--line-strong)] bg-[var(--surface)] shadow-[var(--shadow-paper)] overflow-hidden flex flex-col">
+      {/* Docked Top Control Bar (never overlaps graph or inspector) */}
+      <div className="px-4 py-3 border-b border-[var(--line)] bg-[var(--surface)] flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -446,7 +464,7 @@ function ArchitectureGraphInner() {
             </button>
             <button
               type="button"
-              onClick={() => fitView({ padding: 0.24, duration: 400, maxZoom: 1.05 })}
+              onClick={() => fitView({ padding: 0.22, duration: 380, maxZoom: 1.05 })}
               className="px-2.5 h-7 rounded-lg border border-[var(--line)] bg-[var(--page)] font-mono text-[11px] text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
             >
               Fit
@@ -481,13 +499,14 @@ function ArchitectureGraphInner() {
         </div>
       </div>
 
-      {/* Split Body: Graph Canvas (left/flex-1) + Docked Detail Inspector (right, ZERO overlap) */}
-      <div className="flex flex-col lg:flex-row">
-        <div className="relative flex-1 h-[540px] lg:h-[640px] min-w-0 bg-[var(--surface-2)]">
-          <div className="pointer-events-none absolute bottom-4 left-4 z-20 rounded-full glass-strong px-3.5 py-1.5 font-mono text-[11px] text-[var(--ink-2)]">
+      {/* Main Split Workspace: Canvas Left + Non-Overlapping Inspector Right */}
+      <div className="flex flex-col lg:flex-row h-[620px] sm:h-[680px]">
+        <div ref={canvasWrapRef} className="relative flex-1 min-w-0 h-full bg-[#EFEAE0]">
+          {/* Bottom Status / Helper Pill */}
+          <div className="pointer-events-none absolute bottom-4 left-4 z-10 rounded-full glass-strong px-3.5 py-1.5 font-mono text-[11px] text-[var(--ink-2)]">
             {expandedIds.size === 0
-              ? `Click any node to expand the next layer · 1 of ${totalNodes} visible`
-              : `${visibleIds.size} of ${totalNodes} visible · click + / − to toggle branch`}
+              ? `Click the root node to expand · 1 of ${totalNodes} visible`
+              : `${visibleIds.size} of ${totalNodes} visible · click node to inspect, +/− to toggle branch`}
           </div>
 
           <ReactFlow
@@ -530,11 +549,11 @@ function ArchitectureGraphInner() {
           </ReactFlow>
         </div>
 
-        {/* Docked Detail Inspector Panel — sits beside the canvas, never overlaps nodes */}
+        {/* Non-Overlapping Side Inspector Panel */}
         {selectedDef && (
           <aside
             aria-label="Component details"
-            className="w-full lg:w-[390px] shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--line-strong)] bg-[var(--surface)] flex flex-col max-h-[640px]"
+            className="w-full lg:w-[390px] shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--line-strong)] bg-[var(--surface)] flex flex-col overflow-hidden max-h-[340px] lg:max-h-none"
           >
             <div className="px-5 py-4 border-b border-[var(--line)] bg-[var(--surface-2)] flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -621,21 +640,13 @@ function ArchitectureGraphInner() {
               </div>
             </div>
 
-            <div className="px-5 py-3 border-t border-[var(--line)] bg-[var(--surface-2)] flex items-center justify-between gap-2 text-[11px] font-mono text-[var(--ink-3)]">
-              {selectedDef.childrenIds.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => toggleNodeExpand(selectedDef.id)}
-                  className="text-[var(--accent-ink)] hover:underline cursor-pointer"
-                >
-                  {expandedIds.has(selectedDef.id)
-                    ? 'Collapse downstream branch'
-                    : `Expand ${selectedDef.childrenIds.length} downstream`}
-                </button>
-              ) : (
-                <span>Leaf node</span>
-              )}
-              <span>Esc to close</span>
+            <div className="px-5 py-3 border-t border-[var(--line)] bg-[var(--surface-2)] flex items-center justify-between text-[11px] font-mono text-[var(--ink-3)]">
+              <span>
+                {selectedDef.childrenIds.length > 0
+                  ? `${selectedDef.childrenIds.length} downstream node${selectedDef.childrenIds.length > 1 ? 's' : ''}`
+                  : 'Leaf node'}
+              </span>
+              <span>Press Esc to close</span>
             </div>
           </aside>
         )}
