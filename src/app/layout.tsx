@@ -37,7 +37,9 @@ export const metadata: Metadata = {
 const ROUTE_LABELS: Record<string, string> = {
   '/': 'Clearinghouse Overview',
   '/customer': 'Customer Live Status',
+  '/seller': 'Seller Refund Desk',
   '/console': 'Agent & Operations Console',
+  '/architecture': 'System Architecture',
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

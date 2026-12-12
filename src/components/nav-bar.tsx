@@ -9,7 +9,9 @@ import { RollText } from '@/motion/text';
 const NAV_LINKS = [
   { href: '/', label: 'Overview', transitionLabel: 'Clearinghouse Overview' },
   { href: '/customer', label: 'Customer Status', transitionLabel: 'Customer Live Status' },
+  { href: '/seller', label: 'Seller Desk', transitionLabel: 'Seller Refund Desk' },
   { href: '/console', label: 'Agent Console', transitionLabel: 'Agent & Operations Console' },
+  { href: '/architecture', label: 'Architecture', transitionLabel: 'System Architecture' },
 ];
 
 export function NavBar() {
