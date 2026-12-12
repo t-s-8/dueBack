@@ -1228,7 +1228,7 @@ function makeEvent(
   metadata?: Record<string, unknown>
 ): CaseEvent {
   return {
-    id: `LOG-${nowDate.getTime()}-${seq}`,
+    id: `LOG-${caseId}-${nowDate.getTime()}-${seq}`,
     caseId,
     seq,
     timestamp: formatIstStamp(nowDate),
@@ -1865,7 +1865,7 @@ export function applyEvidence(
       input.signal === 'photo_mismatch';
 
     const newEv: EvidenceItem = {
-      id: `EV-${nowDate.getTime()}-${seq}`,
+      id: `EV-${c.id}-${nowDate.getTime()}-${seq}`,
       sourceParty: 'customer',
       type: 'return_photo',
       title: input.sourceLabel ?? 'Customer Return Photo',
@@ -2007,7 +2007,7 @@ export function applyEvidence(
   const validCredit = hasValidUtr && hasAmount && amountMatches && isCredit;
 
   const newEv: EvidenceItem = {
-    id: `EV-${nowDate.getTime()}-${seq}`,
+    id: `EV-${c.id}-${nowDate.getTime()}-${seq}`,
     sourceParty: 'customer',
     type: evidenceType,
     title: input.sourceLabel ?? 'Customer Uploaded Evidence',

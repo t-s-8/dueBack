@@ -432,23 +432,28 @@ export function createSupabaseRepos(url: string, serviceRoleKey: string): RepoBu
   const events: EventRepo = {
     async append(newEvents, marketplaceId) {
       if (!newEvents.length) return;
-      const rows: CaseEventRow[] = newEvents.map((ev) => ({
-        id: ev.id,
-        case_id: ev.caseId,
-        marketplace_id: marketplaceId,
-        ts: new Date().toISOString(),
-        actor: ev.actor,
-        action: ev.action,
-        detail: {
-          text: ev.detail,
-          ...(ev.seq !== undefined ? { seq: ev.seq } : {}),
-          timestampLabel: ev.timestamp,
-          ...(ev.metadata ? { metadata: ev.metadata } : {}),
-        },
-        rule_id: ev.ruleId ?? null,
-      }));
+      const deduped = new Map<string, CaseEventRow>();
+      for (const ev of newEvents) {
+        deduped.set(ev.id, {
+          id: ev.id,
+          case_id: ev.caseId,
+          marketplace_id: marketplaceId,
+          ts: new Date().toISOString(),
+          actor: ev.actor,
+          action: ev.action,
+          detail: {
+            text: ev.detail,
+            ...(ev.seq !== undefined ? { seq: ev.seq } : {}),
+            timestampLabel: ev.timestamp,
+            ...(ev.metadata ? { metadata: ev.metadata } : {}),
+          },
+          rule_id: ev.ruleId ?? null,
+        });
+      }
 
-      const { error } = await client.from('case_events').upsert(rows, { onConflict: 'id' });
+      const { error } = await client
+        .from('case_events')
+        .upsert(Array.from(deduped.values()), { onConflict: 'id' });
       if (error) throw new Error(`Supabase case_events.append failed: ${error.message}`);
     },
     async listByCase(marketplaceId, caseId) {
