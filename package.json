@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed:trust": "tsup scripts/seed-trust.ts --format cjs --out-dir .next/seed --silent && node .next/seed/seed-trust.js"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
