@@ -34,12 +34,42 @@ import { useDueback } from '@/lib/dueback-store';
 
 const CHAPTER_NAV = [
   { id: 'hero', code: '01', label: 'Folio' },
-  { id: 'blind-chain', code: '02', label: 'Blind Chain' },
-  { id: 'three-states', code: '03', label: 'Three States' },
-  { id: 'live-proof', code: '04', label: 'Live Case' },
-  { id: 'deterministic', code: '05', label: 'Rules Engine' },
-  { id: 'scale-trust', code: '06', label: 'Scale & Proof' },
+  { id: 'real-evidence', code: '02', label: 'Real Cases' },
+  { id: 'blind-chain', code: '03', label: 'Blind Chain' },
+  { id: 'three-states', code: '04', label: 'Three States' },
+  { id: 'live-proof', code: '05', label: 'Live Case' },
+  { id: 'deterministic', code: '06', label: 'Rules Engine' },
+  { id: 'scale-trust', code: '07', label: 'Scale & Proof' },
 ];
+
+const REAL_SCREENSHOTS = [
+  {
+    id: '01',
+    src: '/evidence/amazon-refund-in-progress.jpg',
+    alt: 'Real marketplace screenshot showing Refund in progress with no timeline or UTR',
+    tag: 'Indefinite Progress',
+    seenInApp: '"Refund in progress" — no UTR, no bank name, no deadline.',
+    duebackFix: 'Separates Initiated ≠ Processed ≠ Credited and names the Acquiring Bank.',
+  },
+  {
+    id: '02',
+    src: '/evidence/amazon-return-lost.jpg',
+    alt: 'Real marketplace screenshot showing Return may be lost in-transit',
+    tag: 'Blame Shifting',
+    seenInApp: '"Return not received: likely lost in-transit. Customer Service can help."',
+    duebackFix: 'Verifies courier pickup vs. seller ERP vs. gateway rail before blaming the shopper.',
+  },
+  {
+    id: '03',
+    src: '/evidence/amazon-refund-delayed.jpg',
+    alt: 'Real marketplace screenshot showing Refund issuance is delayed',
+    tag: 'No Statutory Clock',
+    seenInApp: '"Delayed: We are working on it. Your refund will be available soon."',
+    duebackFix: 'Fires RULE-PNC-04 / RULE-STUCK-03 with a 48-hour statutory escalation countdown.',
+  },
+];
+
+const CLI_COMMAND = 'node ../../packages/cli/index.js init';
 
 export function LandingStory() {
   const { cases, addCustomerEvidence, sendEscalation, resetDemoData } = useDueback();
@@ -49,6 +79,9 @@ export function LandingStory() {
   const [inspectorCaseId, setInspectorCaseId] = useState<string>('RF-2026-4999');
   const [sampleInput, setSampleInput] = useState('');
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [heroPrompt, setHeroPrompt] = useState('');
+  const [heroPromptMsg, setHeroPromptMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [copiedCli, setCopiedCli] = useState(false);
   const [activeNav, setActiveNav] = useState('hero');
   const [showScrollCue, setShowScrollCue] = useState(true);
 
@@ -179,6 +212,32 @@ export function LandingStory() {
     if (res.ok && !textToRun) setSampleInput('');
   };
 
+  const handleHeroPromptSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = heroPrompt.trim();
+    if (!trimmed) {
+      setHeroPromptMsg({
+        ok: false,
+        text: 'Paste a bank SMS, UTR, or click a sample below to test against #RF-2026-4999.',
+      });
+      return;
+    }
+    const res = addCustomerEvidence(flagship.id, trimmed, 'Hero Prompt Check');
+    setHeroPromptMsg({ ok: res.ok, text: res.message });
+    if (res.ok) setHeroPrompt('');
+  };
+
+  const handleCopyCli = async () => {
+    try {
+      await navigator.clipboard.writeText(CLI_COMMAND);
+      setCopiedCli(true);
+      setTimeout(() => setCopiedCli(false), 1800);
+    } catch {
+      setCopiedCli(true);
+      setTimeout(() => setCopiedCli(false), 1800);
+    }
+  };
+
   return (
     <div className="relative min-h-screen">
       <NavBar />
@@ -240,39 +299,118 @@ export function LandingStory() {
               </span>
             </h1>
 
-            <div ref={heroSubRef} className="space-y-7">
-              <p className="text-[17px] sm:text-[18px] leading-[1.58] text-[var(--ink-2)] max-w-[48ch]">
-                When a refund stalls between five ledgers, each party checks only its own books and
-                tells the customer the money is not with them. Dueback assembles one verified case
-                file, pins the exact break, and escalates with a deadline.
+            <div ref={heroSubRef} className="space-y-5">
+              <p className="text-[16px] sm:text-[17px] leading-[1.56] text-[var(--ink-2)] max-w-[50ch]">
+                When a refund stalls between five ledgers, each party checks only its own books.
+                Dueback assembles one verified case file, pins the exact break, and escalates with
+                a deadline.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3.5">
-                <button
-                  type="button"
-                  onClick={() => scrollToTarget('#live-proof')}
-                  className="inline-flex items-center gap-2.5 px-5 py-3.5 rounded-[11px] bg-[var(--accent)] text-[var(--surface)] text-sm font-medium hover:bg-[var(--accent-hover)] transition-colors duration-200 shadow-sm cursor-pointer active:translate-y-px"
-                >
-                  <span>Inspect Live Case #RF-2026-4999</span>
-                  <IconArrow size={17} />
-                </button>
+              {/* Hero Front-Door Command & Prompt Box */}
+              <div className="rounded-[20px] bg-[var(--surface)] border border-[var(--line-strong)] shadow-[var(--shadow-paper)] overflow-hidden">
+                <form onSubmit={handleHeroPromptSubmit} className="p-4 sm:p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
+                      Paste bank SMS or UTR for #{flagship.id}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setHeroPrompt('04 Dec DR Rs 4,999 BAZAARNORTH · No credit posted')
+                        }
+                        className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] font-mono text-[10px] text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+                      >
+                        Sample: Debit only
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setHeroPrompt('Credited Rs 4,999 via UTR 634590128841 BAZAARNORTH')
+                        }
+                        className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] font-mono text-[10px] text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+                      >
+                        Sample: Credit UTR
+                      </button>
+                    </div>
+                  </div>
 
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      type="text"
+                      value={heroPrompt}
+                      onChange={(e) => setHeroPrompt(e.target.value)}
+                      placeholder="e.g. Credited Rs 4,999 via UTR 634590128841"
+                      aria-label="Paste bank SMS or UTR to verify"
+                      className="flex-1 h-11 px-3.5 rounded-xl glass-inset font-mono text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)]"
+                    />
+                    <button
+                      type="submit"
+                      className="inline-flex items-center justify-center gap-2 px-4 h-11 rounded-[10px] bg-[var(--accent)] text-[var(--surface)] text-xs font-medium hover:bg-[var(--accent-hover)] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <span>Run Check</span>
+                      <IconArrow size={15} />
+                    </button>
+                  </div>
+
+                  {heroPromptMsg && (
+                    <p
+                      role="status"
+                      className="font-mono text-[11px]"
+                      style={{ color: heroPromptMsg.ok ? 'var(--sage)' : 'var(--accent-ink)' }}
+                    >
+                      {heroPromptMsg.text}
+                    </p>
+                  )}
+                </form>
+
+                {/* CLI Integration Command Strip */}
+                <div className="px-4 sm:px-5 py-3 bg-[var(--surface-2)] border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-mono text-[11px] text-[var(--accent)] font-medium">$</span>
+                    <code className="font-mono text-xs text-[var(--ink)] truncate">
+                      {CLI_COMMAND}
+                    </code>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleCopyCli}
+                      className="px-2.5 py-1 rounded-md bg-[var(--surface)] border border-[var(--line-strong)] font-mono text-[10.5px] text-[var(--ink)] hover:border-[var(--ink)] transition-colors cursor-pointer"
+                    >
+                      {copiedCli ? 'Copied' : 'Copy CLI'}
+                    </button>
+                    <Link
+                      href="/architecture"
+                      data-label="System Architecture"
+                      className="font-mono text-[10.5px] text-[var(--accent-ink)] editorial-link"
+                    >
+                      Architecture
+                    </Link>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
                 <Link
                   href="/customer"
                   data-label="Customer Live Status"
-                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-[11px] glass-strong text-[var(--ink)] text-sm font-medium hover:border-[var(--line-strong)] transition-colors duration-200"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[var(--ink)] text-[var(--page)] text-xs font-medium hover:bg-[var(--accent)] transition-colors"
                 >
                   <span>Customer Status View</span>
-                  <IconArrowUpRight size={16} />
+                  <IconArrowUpRight size={14} />
                 </Link>
-              </div>
-
-              <div className="pt-2 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-mono text-[var(--ink-3)]">
-                <span>NO MONEY MOVEMENT</span>
-                <span>·</span>
-                <span>NO CUSTODY</span>
-                <span>·</span>
-                <span>DETERMINISTIC RULES ENGINE</span>
+                <Link
+                  href="/seller"
+                  data-label="Seller Refund Desk"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] glass-strong text-[var(--ink)] text-xs font-medium hover:border-[var(--line-strong)] transition-colors"
+                >
+                  <span>Seller Desk</span>
+                  <IconArrowUpRight size={14} />
+                </Link>
+                <span className="font-mono text-[11px] text-[var(--ink-3)] ml-auto hidden sm:inline">
+                  NO MONEY MOVEMENT · DETERMINISTIC
+                </span>
               </div>
             </div>
           </div>
@@ -409,15 +547,90 @@ export function LandingStory() {
           <span>SINGLE SOURCE OF TRUTH · 5-PARTY LEDGER</span>
           <button
             type="button"
-            onClick={() => scrollToTarget('#blind-chain')}
+            onClick={() => scrollToTarget('#real-evidence')}
             className={`scroll-cue hidden sm:inline-flex items-center gap-2 text-[var(--ink-2)] hover:text-[var(--ink)] transition-opacity duration-500 cursor-pointer ${
               showScrollCue ? 'opacity-100' : 'opacity-0 pointer-events-none'
             }`}
           >
-            <span>Scroll to trace the chain</span>
+            <span>Scroll to see real cases</span>
             <IconArrow size={14} className="rotate-90" />
           </button>
           <span>GATEWAY &amp; BANK RAILS SIMULATED</span>
+        </div>
+      </section>
+
+      {/* ─────────────────────────────────────────────────────────────────────────
+          REAL PROBLEM EVIDENCE: ACTUAL MARKETPLACE SCREENSHOTS
+      ───────────────────────────────────────────────────────────────────────── */}
+      <section
+        id="real-evidence"
+        data-bg="paper"
+        className="py-24 sm:py-28 px-6 sm:px-10 border-t border-[var(--line)] bg-[rgba(250,247,240,0.55)]"
+      >
+        <div className="max-w-7xl mx-auto space-y-12">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6" data-reveal>
+            <div className="space-y-2.5 max-w-2xl">
+              <h2 className="font-serif text-4xl sm:text-5xl leading-[1.03] tracking-[-0.025em] text-[var(--ink)]">
+                What shoppers actually see.{' '}
+                <span className="italic text-[var(--accent)]">Vague status, zero proof.</span>
+              </h2>
+              <p className="text-base text-[var(--ink-2)] leading-relaxed">
+                Real screenshots from Indian e-commerce orders: indefinite progress labels,
+                in-transit blame shifting, and delays with no statutory clock.
+              </p>
+            </div>
+            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
+              Real Marketplace Captures · 3 Failure Modes
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6" data-reveal>
+            {REAL_SCREENSHOTS.map((shot) => (
+              <article
+                key={shot.id}
+                className="rounded-[22px] bg-[var(--surface)] border border-[var(--line-strong)] shadow-[var(--shadow-paper)] overflow-hidden flex flex-col justify-between"
+              >
+                <div className="p-4 bg-[var(--surface-2)] border-b border-[var(--line)]">
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--accent-ink)]">
+                      {shot.id} · {shot.tag}
+                    </span>
+                    <span className="font-mono text-[10px] text-[var(--ink-3)]">
+                      Original App UI
+                    </span>
+                  </div>
+                  <div className="rounded-xl overflow-hidden border border-[var(--line)] bg-white aspect-[16/10] flex items-center justify-center">
+                    <img
+                      src={shot.src}
+                      alt={shot.alt}
+                      className="w-full h-full object-contain"
+                      loading="lazy"
+                    />
+                  </div>
+                </div>
+
+                <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
+                  <div>
+                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
+                      What the shopper gets
+                    </span>
+                    <p className="text-sm text-[var(--ink-2)] mt-1 leading-relaxed">
+                      {shot.seenInApp}
+                    </p>
+                  </div>
+
+                  <div className="pt-3 border-t border-[var(--line)]">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--sage)]">
+                      Dueback Resolution
+                    </span>
+                    <p className="text-sm font-medium text-[var(--ink)] mt-1 leading-relaxed">
+                      {shot.duebackFix}
+                    </p>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
 
