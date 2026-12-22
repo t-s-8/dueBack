@@ -1,7 +1,17 @@
 export async function POST(request: Request) {
-  const duebackUrl = (process.env.DUEBACK_URL || 'http://localhost:3000').replace(/\/+$/, '');
+  const configuredUrl = process.env.DUEBACK_URL?.trim();
+  const duebackUrl = (
+    configuredUrl ||
+    (process.env.NODE_ENV === 'development' ? 'http://localhost:3000' : '')
+  ).replace(/\/+$/, '');
   const secret = process.env.DUEBACK_SECRET;
 
+  if (!duebackUrl) {
+    return Response.json(
+      { ok: false, error: 'DUEBACK_URL is not configured.' },
+      { status: 500 }
+    );
+  }
   if (!secret) {
     return Response.json(
       { ok: false, error: 'DUEBACK_SECRET is not configured in .env.local.' },
@@ -51,6 +61,16 @@ export async function POST(request: Request) {
       );
     }
 
+    const refundData = (await refundRes.json()) as { token?: string; embedUrl?: string };
+    if (refundData.token) {
+      return Response.json({
+        ok: true,
+        token: refundData.token,
+        baseUrl: duebackUrl,
+        embedUrl: refundData.embedUrl,
+      });
+    }
+
     const sessionRes = await fetch(`${duebackUrl}/api/v1/sessions`, {
       method: 'POST',
       headers,
@@ -75,6 +95,7 @@ export async function POST(request: Request) {
     return Response.json({
       ok: true,
       token: sessionData.token,
+      baseUrl: duebackUrl,
       embedUrl: sessionData.embedUrl,
     });
   } catch {

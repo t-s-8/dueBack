@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { EmbedClient, type EmbedRefundPayload } from '@/components/embed-client';
 import { verifyWidgetTokenFromValue } from '@/server/auth';
-import { loadCaseWithOverdueRefresh } from '@/server/case-service';
+import { getMarketplaceNow, refreshCaseOverdue } from '@/server/clock';
 import { caseToEmbedPayload } from '@/server/refund-views';
 import { getRepos } from '@/server/repos';
 
@@ -22,18 +22,22 @@ async function loadEmbedSession(token: string): Promise<EmbedLoadResult> {
 
   try {
     const repos = getRepos();
-    const marketplace = await repos.marketplaces.findById(claims.marketplaceId);
-    if (!marketplace) {
+    const [marketplace, found] = await Promise.all([
+      repos.marketplaces.findById(claims.marketplaceId),
+      repos.cases.findById(claims.marketplaceId, claims.caseId),
+    ]);
+    if (!marketplace || !found) {
       return { ok: true, orderId: claims.caseId, initialRefund: null };
     }
-    const loaded = await loadCaseWithOverdueRefresh(repos, marketplace, claims.caseId);
-    if (loaded.customerId !== claims.customerId) {
+    if (found.customerId !== claims.customerId) {
       return { ok: false, reason: 'Widget token customer mismatch.' };
     }
+    const now = getMarketplaceNow(marketplace);
+    const loaded = await refreshCaseOverdue(repos, marketplace, found, now);
     return {
       ok: true,
       orderId: loaded.orderId,
-      initialRefund: caseToEmbedPayload(loaded),
+      initialRefund: caseToEmbedPayload(loaded, now),
     };
   } catch {
     return { ok: true, orderId: claims.caseId, initialRefund: null };

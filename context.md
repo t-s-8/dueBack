@@ -1,7 +1,7 @@
 # Dueback — Project Context & Architecture
 
-> Single source of truth for the **Dueback** (formerly *RefundOS*) codebase, design system, APIs, CLI, demo store, and current build status.
-> **Repository**: `https://github.com/t-s-8/dueBack.git` (`main` branch; always run `git pull` before `git push`).
+> Single source of truth for the **Dueback** (formerly *RefundOS*) codebase, design system, backend repositories, APIs, CLI, demo store, and current build status.
+> **Repository**: `https://github.com/t-s-8/dueBack.git` (`main` holds baseline/UI/seed updates; feature work lives on `a/*` branches).
 
 ---
 
@@ -16,9 +16,9 @@
   2. **The Four Breaks**:
      - `paid_not_credited` (`RULE-PNC-04`, v2.1, eff. 2026-04-01): Refund marked paid, but UTR is wrong, missing, or absent at the issuing bank.
      - `no_reference` (`RULE-NOREF-02`, v1.8, eff. 2026-01-15): Seller marked refund processed without a UTR or RRN.
-     - `stuck_settlement` (`RULE-STUCK-03`, v2.0, eff. 2026-03-01): Gateway holds refund past its settlement window.
+     - `stuck_settlement` (`RULE-STUCK-03`, v2.0, eff. 2026-03-01): Gateway holds refund past its demo settlement window.
      - `duplicate_debit` (`RULE-DUP-01`, v1.5, eff. 2025-11-01): Payment captured twice, one refund issued, second debit unrefunded.
-  3. **Deterministic Decisions**: Rules and reference matching decide financial outcomes and holding parties. AI/extraction is scoped strictly to document/SMS parsing and plain-language summaries. Ambiguous rules never invent deadlines.
+  3. **Deterministic Decisions**: Pure rules (`src/lib/dueback-engine.ts`) and reference matching decide break types, holding parties, demo deadlines, and case resolution (`credit` resolves **only** when UTR is valid AND amount matches `amountInr` AND phrasing is credit). AI extraction (`src/server/ai/index.ts`) is strictly extraction/comparison; it never resolves or rejects a case on its own. Ambiguous rules set `ruleMatch.unclearReason` and route to human review without inventing deadlines.
   4. **Flagship Demo Case**: `#RF-2026-4999` — Order `ORD-88412`, `₹4,999`, `Paid, not credited`.
 
 ---
@@ -29,13 +29,23 @@
 - **Language**: TypeScript (`^5`, strict mode) + React `19.3.1`
 - **Package Manager**: `npm`
 - **Styling**: Tailwind CSS v4 (`@tailwindcss/turbopack`) + custom CSS tokens (`src/styles/tokens.css`) + motion utilities (`src/motion/kit.css`)
-- **Animation**: `gsap` (`ScrollTrigger`, `SplitText`, `CustomEase`) + `lenis` smooth scrolling
-- **Database / Auth**: None yet in this repo; uses in-memory server storage (`Map` on `globalThis`) for `/api/v1/*` and `localStorage` (`dueback-cases-v1`) for the interactive UI demo.
+- **Animation & Diagrams**: `gsap` (`^3.15.1`), `lenis` (`^1.3.30`), `@xyflow/react` (`^13.1.0`), `@dagrejs/dagre` (`^3.1.5`)
+- **Backend / Auth / Validation**: `@supabase/supabase-js` (`^2.120.0`), `jose` (`^6.3.1`, HS256 widget JWTs), `zod` (`^4.6.7`), `@google/genai` (`^3.9.0`)
+- **Testing & Bundling**: `vitest` (`^4.1.12`), `tsup` (`^9.0.0`)
+- **Database Strategy (`src/server/repos/index.ts`)**:
+  - **Supabase** (`src/server/repos/supabase.ts` + `supabase/schema.sql` with RLS enabled and server-only service-role client) whenever `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set.
+  - **In-memory fallback** (`src/server/repos/memory.ts`, default marketplace `MKT-BAZAARNORTH`) **only** when `NODE_ENV !== 'production'`.
+  - **Production fail-closed**: Throws `ConfigMissingError` (`503 { error: { code: 'config_missing' } }`) in production if Supabase credentials are missing.
+  - Note: Client-side `/console` and `/customer` demo views still use `DuebackProvider` (`localStorage` key `dueback-cases-v1`), while all `/api/v1/*`, `/embed`, `/seller`, and `/api/health` routes run through `RepoBundle` + `case-service`.
 
 ### Environment Variables (Names Only)
-Defined in `.env.local` (gitignored) and documented in `.env.example`:
-- `DUEBACK_SECRET` — Bearer token for `/api/v1/refunds` and `/api/v1/sessions`, and HMAC-SHA256 signing key for `/embed` session tokens.
-- `DUEBACK_URL` (in store `.env.local`) — Base URL of the Dueback server (e.g. `http://localhost:3000`).
+Documented in `.env.example` (secrets belong in gitignored `.env.local` only):
+- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` — Supabase project URL and service-role key.
+- `JWT_SECRET` — HS256 secret for 30-minute scoped widget JWTs (`caseId`, `customerId`, `marketplaceId`, `exp`).
+- `DEMO_API_KEY` — Marketplace API key (`x-dueback-key` / `Authorization: Bearer`); `DUEBACK_SECRET` and `REFUNDOS_SECRET` are also accepted as legacy fallbacks.
+- `DEMO_CONSOLE_PASSWORD` — Constant-time verified password header (`x-console-password`) for `/api/v1/console/*`.
+- `GEMINI_API_KEY`, `GEMINI_MODEL`, `DEMO_AI_MODE` (`fixtures` stub currently active in `src/server/ai/index.ts`).
+- `ALLOWED_ORIGINS` — Comma-separated origins allowed to frame `/embed` in `CSP frame-ancestors` (plus `'self'`) and used for `/api/v1/*` CORS headers (`next.config.ts`). Defaults to `http://localhost:3001`.
 
 ---
 
@@ -50,65 +60,84 @@ Defined in `.env.local` (gitignored) and documented in `.env.example`:
   - Display: `Instrument Serif` (`--font-display`)
   - Body / UI: `DM Sans` (`--font-sans`)
   - Tabular Refs / Codes: `JetBrains Mono` (`--font-mono`)
-- **Icons**: 100% custom hand-drawn 24×24 SVGs (`src/components/icons.tsx`, `DuebackMark`, `src/app/icon.svg`). No external icon libraries.
+- **Icons**: Custom hand-drawn 24×24 SVGs (`src/components/icons.tsx`, `DuebackMark`, `src/app/icon.svg`).
 
 ---
 
 ## 4. Main App Structure (`src/`)
 
-### Pages & Routes
+### Pages & UI Routes
 | Route | File | Purpose |
 |---|---|---|
-| `/` | `src/app/page.tsx` + `src/components/landing-story.tsx` | 7-beat editorial story, scrubbed 5-party alignment chapter (`#blind-chain`), interactive 3-state & 4-break switcher (`#three-states`), live `₹4,999` evidence extractor & escalation workbench (`#live-proof`), deterministic architecture, NCH scale, pilot metrics & pricing hypothesis. |
-| `/customer` | `src/app/customer/page.tsx` | Shopper live status view: plain-language summary, holding party, 3 separated states, 5-party trail, SMS/UTR upload (auto-resolves on valid 12–22 char credit UTR), append-only timeline, and "+ Raise Stuck Refund" intake form. |
-| `/console` | `src/app/console/page.tsx` | Support agent workbench (filterable by break/overdue/resolved, rule citations, 1-action escalation dispatch, overdue demo toggle, UTR credit confirmation) + Operations Queue analytics tab + JSON audit export. |
-| `/embed` | `src/app/embed/page.tsx` | Standalone iframe-embeddable card (`?token=...&accent=...`, no navbar, no intro animation). Verifies 30-min signed token and renders Order ID, Amount, and status: red **No proof** (no `bankReference`) or amber **Claimed** (`bankReference` present). Never shows green. |
+| `/` | `src/app/page.tsx` + `src/components/landing-story.tsx` | Editorial story, interactive hero + CLI bar, 5-party alignment (`#blind-chain`), 3-state & 4-break switcher (`#three-states`), live evidence workbench (`#live-proof`) with problem screenshots (`public/evidence/*`), NCH scale, pilot metrics. |
+| `/customer` | `src/app/customer/page.tsx` | Client-store (`DuebackProvider`) shopper status view with plain-language summary, holding party, 3 states, 5-party trail, SMS/UTR verification, and intake form. |
+| `/console` | `src/app/console/page.tsx` | Client-store (`DuebackProvider`) support workbench & Operations Queue tab + audit JSON export. |
+| `/seller` | `src/app/seller/page.tsx` | Seller Refund Desk UI polling `GET /api/v1/seller/refunds` and submitting bank references (`POST /api/v1/seller/refunds`). |
+| `/embed` | `src/app/embed/page.tsx` + `src/components/embed-client.tsx` | Standalone iframe widget (`?token=...&accent=...`). Verifies `jose` widget JWT (`verifyWidgetTokenFromValue`), loads `Case` via `loadCaseWithOverdueRefresh` + `caseToEmbedPayload`, renders **No proof** / **Claimed** / **Proven: credit confirmed**, and polls `/api/v1/embed/status` + submits SMS to `/api/v1/embed/confirm`. |
+| `/architecture` | `src/app/architecture/page.tsx` + `src/components/architecture-graph.tsx` | Interactive React Flow architecture diagram (`src/data/architectureData.ts`) showing the 6 layers and guided judge flows. |
 
-### Server APIs & Shared Store
-| Endpoint / Module | Purpose |
+### Backend & Repository Layer (`src/server/` & `supabase/`)
+| File | Role |
 |---|---|
-| `src/lib/server-refunds.ts` | Shared `globalThis.__duebackRefunds` `Map` keyed by `orderId` (upserts so duplicate `orderId` updates instead of duplicating), `verifyBearerAuth()`, `signSessionToken()` (30-min HMAC-SHA256), `verifySessionToken()`. |
-| `POST /api/v1/refunds` (`src/app/api/v1/refunds/route.ts`) | Protected by `Authorization: Bearer <DUEBACK_SECRET>`. Validates `{ orderId, amount, status, bankReference? }` and upserts into shared memory. |
-| `POST /api/v1/sessions` (`src/app/api/v1/sessions/route.ts`) | Protected by `Authorization: Bearer <DUEBACK_SECRET>`. Accepts `{ orderId }` and returns `{ ok, orderId, token, expiresAt, embedUrl }`. |
-| `next.config.ts` | Sets `Content-Security-Policy: frame-ancestors *` on `/embed` so third-party stores can embed it in an `<iframe>`. |
+| `supabase/schema.sql` | Postgres tables: `marketplaces`, `products`, `orders`, `cases` (`unique(marketplace_id, order_id)`), `case_events` (append-only), indexes, and RLS enabled with no public policies. |
+| `src/lib/api-types.ts` & `docs/API.md` | Shared TypeScript contracts (`Case`, `Product`, `Order`, `CaseEvent`, `EvidenceResult`, `RiskRow`) and full API spec (`src/lib/fixtures/*.json`). |
+| `src/server/repos/{types,memory,supabase,index}.ts` | `RepoBundle` (`CaseRepo`, `EventRepo`, `ProductRepo`, `OrderRepo`, `MarketplaceRepo`) with optimistic version locking (`409` on stale version) and fail-closed prod selector. |
+| `src/server/auth.ts` | `authenticateMarketplace`, `authenticateConsole`, `resolveDefaultMarketplace`, `signWidgetToken`, `verifyWidgetToken`, `verifyWidgetTokenFromValue`. |
+| `src/server/clock.ts` | Demo virtual clock (`marketplaces.config.clockOffsetHours`) + idempotent `refreshCaseOverdue()`. |
+| `src/server/case-service.ts` | Orchestrates `createCaseOrReplay`, `loadCaseWithOverdueRefresh`, `mutateCase`, `ingestEmbedEvidence`, `escalateWithEngine`, `confirmCreditWithEngine`, `closeUnresolvedWithEngine`. |
+| `src/server/refund-views.ts` | Projects `Case` <-> `EmbedRefundPayload` (`caseToEmbedPayload`, `applySellerBankReferenceToCase`) for `/embed`, `/api/v1/embed/*`, and `/api/v1/seller/refunds`. |
+| `src/server/trust/{index,seed-data}.ts` | Recency-weighted customer & seller risk scoring (`0.5^(ageDays/60)`, rail-break exclusion, `TRUSTED`/`WATCH`/`REVIEW_REQUIRED`/`INSUFFICIENT_HISTORY`) and deterministic seed generator (15 customers, 8 sellers, ~220 orders, 60 cases). |
+| `src/server/ai/index.ts` | `analyzeEvidence()` stub returning fixture/extracted signals without altering rules outcomes. |
 
-### Client Engine & Motion Kit
-- `src/lib/dueback-engine.ts` — Types, 5-party metadata, 4-break rules, `extractEvidenceFromText()`, `isValidBankUtr()`, `BRIEF_FACTS`, and 5 synthetic `.example` cases.
-- `src/lib/dueback-store.tsx` — `DuebackProvider` & `useDueback()` (`localStorage` key `dueback-cases-v1`).
+### API Endpoints (`src/app/api/`)
+- **Health**: `GET /api/health` (`getRepoMode` / `isDatabaseConfigured`)
+- **Marketplace v1 (`x-dueback-key` / `Bearer`)**:
+  - `POST /api/v1/products/sync`
+  - `POST /api/v1/orders`
+  - `GET / POST /api/v1/cases`, `GET /api/v1/cases/:id` (`?since=<version>` returns `304`)
+  - `POST /api/v1/widget-token` (and legacy compatibility adapters `POST /api/v1/refunds`, `POST /api/v1/sessions` on `repos` + `case-service`)
+- **Embed Widget**:
+  - Spec v1 (Bearer JWT): `GET /api/v1/embed/cases/:id` (`?since=`), `POST /api/v1/embed/cases/:id/evidence` (`bank_sms` or `return_photo` max 3 MB)
+  - EmbedClient compatibility (repos-backed): `GET /api/v1/embed/status`, `POST /api/v1/embed/confirm`
+- **Seller Desk (repos-backed)**: `GET / POST /api/v1/seller/refunds` (records `actor: 'seller'` event via `mutateCase`)
+- **Console (`x-console-password`)**:
+  - `GET /api/v1/console/cases` (`?filter=stuck|overdue|resolved`)
+  - `POST /api/v1/console/cases/:id/{escalate,confirm-credit,request-evidence,set-deadline}`
+  - `POST /api/v1/console/widget-token`
+  - `GET /api/v1/console/risk/{customers,sellers}` (`?tier=`)
+  - `POST /api/v1/console/demo/{advance-clock,reset}`
+
+*(Note: `src/lib/server-refunds.ts` has been removed on `a/a5-unify`; all server APIs now share the single `RepoBundle` + `case-service` path.)*
+
+### Pure Engine & Motion Kit
+- `src/lib/dueback-engine.ts` — Server-safe, zero DOM/storage dependencies; pure transitions `createCase`, `applyEvidence`, `escalate`, `confirmCredit`, `markOverdue`, `closeUnresolved`, `mapBankDirection`, `unmapBankDirection`, payment-method demo deadlines (wallet 1d, upi 2d, netbanking 5d, card/cod 7d).
+- `src/lib/dueback-store.tsx` — Client React context wrapping the pure engine in `localStorage`.
 - `src/motion/` — `gsap.ts`, `intro-gate.ts`, `smooth-scroll.tsx`, `reveal.tsx`, `chapter.tsx`, `page-transition.tsx`, `text.tsx`, `kit.css`.
 
 ---
 
-## 5. CLI & Example Store (`packages/cli` & `examples/shopkart`)
+## 5. CLI, Demo Store & Scripts (`packages/cli`, `examples/shopkart`, `scripts/`)
 
-### Integration CLI (`packages/cli/index.js`)
-Plain Node.js script (`dueback init`, no external dependencies) run from inside a Next.js App Router store:
-```bash
-node ../../packages/cli/index.js init
-```
-1. Verifies `package.json` has `next` and an `app/` or `src/app/` directory exists.
-2. Prompts (or accepts `--url`, `--secret`, `--accent`, `--yes`) for Dueback URL, secret key, and accent colour.
-3. Lists planned files, asks `yes/no` before writing, and is **idempotent** (running twice skips existing keys/files).
-4. Creates/updates:
-   - `.env.local` (`DUEBACK_URL`, `DUEBACK_SECRET`)
-   - `<appDir>/api/dueback/cancel/route.ts` (calls `/api/v1/refunds` + `/api/v1/sessions`, returns `{ ok: false }` gracefully if unreachable)
-   - `<baseDir>/components/DuebackStatus.tsx` (renders `<iframe>` to `/embed?token=...&accent=...`, or `null` if no token)
-
-### Demo Store (`examples/shopkart/`)
-- Standalone Next.js app on **port `3001`** (`npm --prefix examples/shopkart run start`).
-- Excluded from root `tsconfig.json` and `eslint.config.mjs`.
-- `examples/shopkart/src/app/page.tsx`: Plain white/blue "ShopKart" **My Orders** page with order `ORD-88412` (`Wireless Earbuds`, `₹4,999`). Clicking "Cancel order" sets `Cancelled. Refund initiated.`, calls `POST /api/dueback/cancel`, and renders `<DuebackStatus token={token} />` under a "Refund tracker" heading if a token is returned.
-- CLI-generated files present in `examples/shopkart/`: `.env.local`, `src/app/api/dueback/cancel/route.ts`, `src/components/DuebackStatus.tsx`.
+- **Integration CLI (`packages/cli/index.js`)**: Zero-dep `dueback init` scaffolder creating `.env.local` (`DUEBACK_URL`, `DUEBACK_SECRET`), `/api/dueback/cancel/route.ts`, and `components/DuebackStatus.tsx`.
+- **ShopKart Demo Store (`examples/shopkart/`, port `3001`)**: Excluded from root `tsconfig.json` / `eslint.config.mjs`. Cancelling `ORD-88412` (`₹4,999`) calls `/api/dueback/cancel` → `POST /api/v1/refunds` + `POST /api/v1/sessions` → embeds `<iframe src="http://localhost:3000/embed?token=...">`.
+- **Seed & Verification Scripts**:
+  - `scripts/seed.ts` — Keshav's minimal upsert for `marketplaces.id = 'shopkart'` with `DUEBACK_SECRET`.
+  - `scripts/seed-trust.ts` (`npm run seed:trust`) — Upserts `'bazaarnorth'` with `DEMO_API_KEY` and seeds 15 customers, 8 sellers, ~220 orders, and 60 cases.
+  - `scripts/golden-path.ts` (`npm run test:golden`) — 9-step integration runner against `http://localhost:3000`.
 
 ---
 
-## 6. Running Locally & Current Verification Status
+## 6. Branch Status, Verification & Open Issues
 
-- **Main Dueback App (port `3000`)**: `npm run dev` or `npx next start -p 3000`
-- **ShopKart Demo Store (port `3001`)**: `npm --prefix examples/shopkart run dev` or `npm --prefix examples/shopkart run start`
-- **Verified Passing**:
-  - `npx tsc --noEmit` (root) — passes
-  - `npm run build` (root) — passes (routes: `/`, `/customer`, `/console`, `/embed`, `/api/v1/refunds`, `/api/v1/sessions`, `/icon.svg`)
-  - `npm run build` (`examples/shopkart`) — passes (routes: `/`, `/api/refundos/cancel`)
-- **Known ESLint Notes (`npm run lint`)**:
-  - React 19 compiler lint errors in `src/components/intro-seal.tsx`, `src/lib/dueback-store.tsx` (`react-hooks/set-state-in-effect`), and `src/motion/text.tsx` (`react-hooks/refs`), plus unused `PARTY_META` warning in `src/app/console/page.tsx` and `exhaustive-deps` warnings in `src/motion/page-transition.tsx`.
+- **Git Status (as of 2026-12-12)**:
+  - `origin/main` is at `8943d58`.
+  - Work across tasks A0–A5 is implemented on branches (`a/a0-contract` → `a/a1-engine` → `a/a2-api` → `a/a3-trust` → `a/a4-integration` → `a/a5-unify` at `9e6adb6`, pushed to `origin/a/a5-unify` and merged with `origin/main`). Not yet merged into `main`.
+- **Verified Passing on `a/a5-unify` (`9e6adb6`)**:
+  - `npx tsc --noEmit` — passes (0 errors).
+  - `npx vitest run` — passes (**5 files, 41/41 tests**: `a0-contract`, `dueback-engine`, `a2-api`, `a3-trust`, `a5-unify`).
+  - `npx eslint` on all A5 touched files — passes (0 errors, 0 warnings).
+  - Note: `npm run build` in this sandboxed shell fails only if `next/font/google` cannot fetch Google Fonts; Vercel handles production builds. Also Supabase TLS is unreachable from the sandbox shell, so run `npm run seed:trust` and `npm run test:golden` directly from your local terminal.
+- **Open Issues / Caveats**:
+  1. **API key collision risk between `seed.ts` and `seed-trust.ts`**: `supabase.ts`'s `findByApiKey()` uses `.maybeSingle()`. Do not seed two marketplaces (`shopkart` and `bazaarnorth`) with the exact same key string; recommended setup is `npm run seed:trust` (`bazaarnorth` owning `DEMO_API_KEY`) and setting ShopKart's `DUEBACK_SECRET` equal to `DEMO_API_KEY`.
+  2. **`/console` & `/customer` UI pages**: Still use client-side `DuebackProvider` (`localStorage`), not `/api/v1/console/cases`.
+  3. **`src/data/architectureData.ts`**: Contains 3 label strings mentioning the now-deleted `src/lib/server-refunds.ts`.

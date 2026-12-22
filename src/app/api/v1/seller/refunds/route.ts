@@ -1,32 +1,18 @@
-import { authenticateMarketplace, resolveDefaultMarketplace } from '@/server/auth';
+import { authenticateMarketplace } from '@/server/auth';
 import { mutateCase } from '@/server/case-service';
 import { getMarketplaceNow, refreshCaseOverdue } from '@/server/clock';
 import { corsOptionsResponse, handleRouteError, HttpError } from '@/server/http';
 import { applySellerBankReferenceToCase, caseToEmbedPayload } from '@/server/refund-views';
-import { getRepos, type MarketplaceRecord, type RepoBundle } from '@/server/repos';
+import { getRepos } from '@/server/repos';
 
 export async function OPTIONS(request: Request) {
   return corsOptionsResponse(request);
 }
 
-async function resolveSellerMarketplace(
-  request: Request,
-  repos: RepoBundle
-): Promise<MarketplaceRecord> {
-  const hasApiHeader =
-    Boolean(request.headers.get('x-dueback-key')?.trim()) ||
-    /^Bearer\s+.+$/i.test(request.headers.get('authorization')?.trim() ?? '');
-
-  if (hasApiHeader) {
-    return authenticateMarketplace(request, repos);
-  }
-  return resolveDefaultMarketplace(repos);
-}
-
 export async function GET(request: Request) {
   try {
     const repos = getRepos();
-    const marketplace = await resolveSellerMarketplace(request, repos);
+    const marketplace = await authenticateMarketplace(request, repos);
     const now = getMarketplaceNow(marketplace);
 
     const existingCases = await repos.cases.list({ marketplaceId: marketplace.id });
@@ -37,7 +23,7 @@ export async function GET(request: Request) {
     const refunds = refreshed
       .slice()
       .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
-      .map(caseToEmbedPayload);
+      .map((c) => caseToEmbedPayload(c, now));
 
     return Response.json(
       { ok: true, refunds },
@@ -49,31 +35,32 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ ok: false, message: 'Invalid JSON body.' }, { status: 400 });
-  }
-
-  if (!body || typeof body !== 'object') {
-    return Response.json({ ok: false, message: 'Body must be a JSON object.' }, { status: 400 });
-  }
-
-  const { orderId, bankReference } = body as Record<string, unknown>;
-  if (typeof orderId !== 'string' || !orderId.trim()) {
-    return Response.json({ ok: false, message: 'orderId is required.' }, { status: 400 });
-  }
-  if (typeof bankReference !== 'string' || !bankReference.trim()) {
-    return Response.json(
-      { ok: false, message: 'Please enter a bank reference (UTR or RRN).' },
-      { status: 400 }
-    );
-  }
-
   try {
     const repos = getRepos();
-    const marketplace = await resolveSellerMarketplace(request, repos);
+    const marketplace = await authenticateMarketplace(request, repos);
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json({ ok: false, message: 'Invalid JSON body.' }, { status: 400 });
+    }
+
+    if (!body || typeof body !== 'object') {
+      return Response.json({ ok: false, message: 'Body must be a JSON object.' }, { status: 400 });
+    }
+
+    const { orderId, bankReference } = body as Record<string, unknown>;
+    if (typeof orderId !== 'string' || !orderId.trim()) {
+      return Response.json({ ok: false, message: 'orderId is required.' }, { status: 400 });
+    }
+    if (typeof bankReference !== 'string' || !bankReference.trim()) {
+      return Response.json(
+        { ok: false, message: 'Please enter a bank reference (UTR or RRN).' },
+        { status: 400 }
+      );
+    }
+
     const rawOrderId = orderId.trim();
     const found =
       (await repos.cases.findByOrderId(marketplace.id, rawOrderId.toUpperCase())) ??

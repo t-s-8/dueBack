@@ -329,11 +329,6 @@ export function createSupabaseRepos(url: string, serviceRoleKey: string): RepoBu
       return ((data ?? []) as { data: Case }[]).map((r) => r.data);
     },
     async createIdempotent(c) {
-      const existing = await cases.findByOrderId(c.marketplaceId, c.orderId);
-      if (existing) {
-        return { case: existing, created: false };
-      }
-
       const row: CaseRow = {
         id: c.id,
         marketplace_id: c.marketplaceId,

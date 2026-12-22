@@ -1,5 +1,5 @@
 import { applyEvidence, confirmCredit, isValidBankUtr } from '@/lib/dueback-engine';
-import { authenticateMarketplace } from '@/server/auth';
+import { authenticateMarketplace, signWidgetToken } from '@/server/auth';
 import { createCaseOrReplay, defaultCounterparties, mutateCase } from '@/server/case-service';
 import { getMarketplaceNow } from '@/server/clock';
 import { corsOptionsResponse, handleRouteError, parseJson } from '@/server/http';
@@ -23,37 +23,39 @@ export async function POST(request: Request) {
     const now = getMarketplaceNow(marketplace);
     const cleanRef = body.bankReference?.trim();
 
-    await repos.orders.upsert({
-      id: cleanOrderId,
-      marketplaceId: marketplace.id,
-      customerId: `CUST-${cleanOrderId}`,
-      customerName: 'ShopKart Customer',
-      sellerId: 'SELL-SHOPKART',
-      sellerName: marketplace.name,
-      productId: `PROD-${cleanOrderId}`,
-      itemName: `Order ${cleanOrderId}`,
-      amountInr: Math.round(body.amount),
-      paymentMethod: 'upi',
-      status: 'refund_initiated',
-      placedAt: now.toISOString(),
-    });
-
-    const { case: initialCase, created } = await createCaseOrReplay(repos, marketplace, {
-      orderId: cleanOrderId,
-      marketplaceId: marketplace.id,
-      customerId: `CUST-${cleanOrderId}`,
-      customerName: 'ShopKart Customer',
-      sellerId: 'SELL-SHOPKART',
-      sellerName: marketplace.name,
-      productId: `PROD-${cleanOrderId}`,
-      itemName: `Order ${cleanOrderId}`,
-      amountInr: Math.round(body.amount),
-      paymentMethod: 'upi',
-      reasonCode: 'not_received',
-      phase: 'refund',
-      breakType: cleanRef && !isValidBankUtr(cleanRef) ? 'paid_not_credited' : 'none',
-      counterparties: defaultCounterparties(marketplace, marketplace.name),
-    });
+    const [, createdResult] = await Promise.all([
+      repos.orders.upsert({
+        id: cleanOrderId,
+        marketplaceId: marketplace.id,
+        customerId: `CUST-${cleanOrderId}`,
+        customerName: 'ShopKart Customer',
+        sellerId: 'SELL-SHOPKART',
+        sellerName: marketplace.name,
+        productId: `PROD-${cleanOrderId}`,
+        itemName: `Order ${cleanOrderId}`,
+        amountInr: Math.round(body.amount),
+        paymentMethod: 'upi',
+        status: 'refund_initiated',
+        placedAt: now.toISOString(),
+      }),
+      createCaseOrReplay(repos, marketplace, {
+        orderId: cleanOrderId,
+        marketplaceId: marketplace.id,
+        customerId: `CUST-${cleanOrderId}`,
+        customerName: 'ShopKart Customer',
+        sellerId: 'SELL-SHOPKART',
+        sellerName: marketplace.name,
+        productId: `PROD-${cleanOrderId}`,
+        itemName: `Order ${cleanOrderId}`,
+        amountInr: Math.round(body.amount),
+        paymentMethod: 'upi',
+        reasonCode: 'not_received',
+        phase: 'refund',
+        breakType: cleanRef && !isValidBankUtr(cleanRef) ? 'paid_not_credited' : 'none',
+        counterparties: defaultCounterparties(marketplace, marketplace.name),
+      }),
+    ]);
+    const { case: initialCase, created } = createdResult;
 
     let activeCase = initialCase;
     if (cleanRef && activeCase.status !== 'resolved') {
@@ -79,7 +81,11 @@ export async function POST(request: Request) {
       });
     }
 
-    const allCases = await repos.cases.list({ marketplaceId: marketplace.id });
+    const { token, expiresAt } = await signWidgetToken({
+      caseId: activeCase.id,
+      customerId: activeCase.customerId,
+      marketplaceId: marketplace.id,
+    });
 
     return Response.json(
       {
@@ -94,7 +100,10 @@ export async function POST(request: Request) {
           createdAt: activeCase.createdAt,
           updatedAt: activeCase.updatedAt,
         },
-        totalInMemory: allCases.length,
+        totalInMemory: 1,
+        token,
+        expiresAt,
+        embedUrl: `/embed?token=${encodeURIComponent(token)}`,
       },
       { status: created ? 201 : 200 }
     );

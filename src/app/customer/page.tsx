@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { CustomerResolutionPanel } from '@/components/customer-resolution-report';
+import { buildCustomerResolutionReport } from '@/lib/resolution-calendar';
 import { NavBar } from '@/components/nav-bar';
 import { SiteFooter } from '@/components/site-footer';
 import {
@@ -27,6 +29,18 @@ export default function CustomerPage() {
   const [evidenceText, setEvidenceText] = useState('');
   const [evidenceMsg, setEvidenceMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [showNewForm, setShowNewForm] = useState(false);
+  const [reportNow, setReportNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    const rafId = window.requestAnimationFrame(() => setReportNow(new Date()));
+    const timer = window.setInterval(() => {
+      setReportNow(new Date());
+    }, 30000);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearInterval(timer);
+    };
+  }, []);
 
   // New case intake state
   const [newOrder, setNewOrder] = useState('ORD-91044');
@@ -39,6 +53,10 @@ export default function CustomerPage() {
   );
 
   const activeCase = cases.find((c) => c.id === selectedId) ?? cases[0];
+  const resolutionReport = useMemo(
+    () => buildCustomerResolutionReport(activeCase, reportNow ?? new Date(activeCase.createdAt)),
+    [activeCase, reportNow]
+  );
 
   const handleAttachEvidence = (e: React.FormEvent) => {
     e.preventDefault();
@@ -361,6 +379,19 @@ export default function CustomerPage() {
                       </div>
                     ))}
                   </div>
+                </div>
+
+                {/* Real-Time Fault, Contact Routing & Calendar ETA Report */}
+                <div className="rounded-[24px] bg-[var(--surface)] border border-[var(--line-strong)] p-6 sm:p-8 shadow-[var(--shadow-paper)] space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="font-serif text-2xl text-[var(--ink)]">
+                      Fault Attribution &amp; Calendar Resolution Report
+                    </h3>
+                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
+                      Live · IST Bank &amp; Dept Calendar
+                    </span>
+                  </div>
+                  <CustomerResolutionPanel report={resolutionReport} />
                 </div>
               </div>
 

@@ -18,32 +18,70 @@ interface SellerRefundItem {
 }
 
 export default function SellerPage() {
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [sellerKey, setSellerKey] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [refunds, setRefunds] = useState<SellerRefundItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [refInputs, setRefInputs] = useState<Record<string, string>>({});
   const [savingOrder, setSavingOrder] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const loadRefunds = useCallback(async () => {
-    try {
-      const res = await fetch('/api/v1/seller/refunds', { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = (await res.json()) as { refunds?: SellerRefundItem[] };
-      if (Array.isArray(data.refunds)) {
-        setRefunds(data.refunds);
+  const loadRefunds = useCallback(
+    async (keyOverride?: string) => {
+      const activeKey = keyOverride ?? sellerKey;
+      if (!activeKey) return false;
+      try {
+        const res = await fetch('/api/v1/seller/refunds', {
+          cache: 'no-store',
+          headers: { 'x-dueback-key': activeKey },
+        });
+        if (res.status === 401) {
+          setSellerKey(null);
+          setAuthError('Invalid API key.');
+          return false;
+        }
+        if (!res.ok) return false;
+        const data = (await res.json()) as { refunds?: SellerRefundItem[] };
+        if (Array.isArray(data.refunds)) {
+          setRefunds(data.refunds);
+        }
+        setAuthError(null);
+        return true;
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    [sellerKey]
+  );
 
   useEffect(() => {
-    loadRefunds();
-    const timer = setInterval(loadRefunds, 3000);
+    if (!sellerKey) return;
+    void loadRefunds(sellerKey);
+    const timer = setInterval(() => {
+      void loadRefunds(sellerKey);
+    }, 3000);
     return () => clearInterval(timer);
-  }, [loadRefunds]);
+  }, [sellerKey, loadRefunds]);
+
+  async function handleUnlock(e: React.FormEvent) {
+    e.preventDefault();
+    const candidate = apiKeyInput.trim();
+    if (!candidate) {
+      setAuthError('Enter your marketplace API key.');
+      return;
+    }
+    setLoading(true);
+    setAuthError(null);
+    const ok = await loadRefunds(candidate);
+    if (ok) {
+      setSellerKey(candidate);
+      setApiKeyInput('');
+    }
+  }
 
   async function handleMarkProcessed(orderId: string) {
+    if (!sellerKey) return;
     const bankReference = (refInputs[orderId] ?? '').trim();
     if (!bankReference) {
       setFeedback({ ok: false, text: `Enter a bank reference (UTR or RRN) for ${orderId}.` });
@@ -55,9 +93,17 @@ export default function SellerPage() {
     try {
       const res = await fetch('/api/v1/seller/refunds', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-dueback-key': sellerKey,
+        },
         body: JSON.stringify({ orderId, bankReference }),
       });
+      if (res.status === 401) {
+        setSellerKey(null);
+        setAuthError('Invalid API key.');
+        return;
+      }
       const data = (await res.json()) as { ok?: boolean; message?: string; refund?: SellerRefundItem };
       if (!res.ok || !data.ok) {
         setFeedback({ ok: false, text: data.message ?? 'Could not save reference.' });
@@ -67,7 +113,7 @@ export default function SellerPage() {
         ok: true,
         text: `${orderId} marked as processed with reference ${bankReference}. Status is now Claimed.`,
       });
-      await loadRefunds();
+      await loadRefunds(sellerKey);
     } catch {
       setFeedback({ ok: false, text: 'Network error while updating refund.' });
     } finally {
@@ -94,15 +140,49 @@ export default function SellerPage() {
 
             <button
               type="button"
-              onClick={loadRefunds}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] border border-[var(--line-strong)] bg-[var(--surface)] text-xs font-mono text-[var(--ink)] hover:border-[var(--ink)] transition-colors cursor-pointer self-start sm:self-auto"
+              onClick={() => void loadRefunds()}
+              disabled={!sellerKey}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] border border-[var(--line-strong)] bg-[var(--surface)] text-xs font-mono text-[var(--ink)] hover:border-[var(--ink)] transition-colors cursor-pointer self-start sm:self-auto disabled:opacity-50"
             >
               <IconReset size={14} />
               <span>Refresh</span>
             </button>
           </div>
 
-          {feedback && (
+          {!sellerKey ? (
+            <form
+              onSubmit={handleUnlock}
+              className="max-w-md rounded-[22px] bg-[var(--surface)] border border-[var(--line-strong)] p-6 space-y-4 shadow-[var(--shadow-paper)]"
+            >
+              <div className="space-y-1">
+                <h2 className="font-serif text-2xl text-[var(--ink)]">Authenticate Seller Desk</h2>
+                <p className="text-xs text-[var(--ink-2)]">
+                  Enter your marketplace API key (<code className="font-mono">x-dueback-key</code>)
+                  held in memory only.
+                </p>
+              </div>
+              <input
+                type="password"
+                autoComplete="off"
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                placeholder="DEMO_API_KEY"
+                className="w-full h-10 px-3 rounded-xl glass-inset font-mono text-xs text-[var(--ink)]"
+              />
+              {authError && (
+                <p className="text-xs font-mono text-[var(--accent-ink)]">{authError}</p>
+              )}
+              <button
+                type="submit"
+                disabled={loading}
+                className="px-4 h-10 rounded-[10px] bg-[var(--ink)] text-[var(--page)] text-xs font-medium hover:bg-[var(--accent)] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {loading ? 'Connecting…' : 'Connect Seller Desk'}
+              </button>
+            </form>
+          ) : (
+            <>
+              {feedback && (
             <div
               role="status"
               className={`rounded-xl px-4 py-3 text-xs font-mono border ${
@@ -220,6 +300,8 @@ export default function SellerPage() {
                 );
               })}
             </div>
+          )}
+            </>
           )}
         </div>
       </main>

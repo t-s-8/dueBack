@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { formatInr } from '@/lib/dueback-engine';
+import type { CustomerResolutionReport } from '@/lib/resolution-calendar';
+import { CustomerResolutionPanel } from '@/components/customer-resolution-report';
 
 export interface EmbedRefundPayload {
   id: string;
@@ -15,6 +17,7 @@ export interface EmbedRefundPayload {
   initiatedAt: string;
   referenceAddedAt?: string;
   creditConfirmedAt?: string;
+  report?: CustomerResolutionReport;
 }
 
 function formatTime(iso?: string): string {
@@ -290,6 +293,8 @@ export function EmbedClient({
           ))}
         </ul>
       </div>
+
+      {refund.report && <CustomerResolutionPanel report={refund.report} compact />}
     </div>
   );
 }

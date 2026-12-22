@@ -1,5 +1,6 @@
 import { verifyWidgetTokenFromValue } from '@/server/auth';
 import { ingestEmbedEvidence } from '@/server/case-service';
+import { getMarketplaceNow } from '@/server/clock';
 import { corsOptionsResponse, handleRouteError, HttpError } from '@/server/http';
 import { caseToEmbedPayload } from '@/server/refund-views';
 import { getRepos, NotFoundError } from '@/server/repos';
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
       text: input.trim(),
     });
 
-    const refund = caseToEmbedPayload(result.case);
+    const refund = caseToEmbedPayload(result.case, getMarketplaceNow(marketplace));
     const resolved = result.case.status === 'resolved';
     const lastEvent = result.case.eventLog[result.case.eventLog.length - 1];
     const message = resolved

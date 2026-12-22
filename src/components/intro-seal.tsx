@@ -21,8 +21,8 @@ export function IntroSeal() {
   useEffect(() => {
     const mode = document.documentElement.dataset.intro;
     if (mode === 'none' || mode === 'done') {
-      setHidden(true);
-      return;
+      const rafId = window.requestAnimationFrame(() => setHidden(true));
+      return () => window.cancelAnimationFrame(rafId);
     }
 
     const el = root.current;

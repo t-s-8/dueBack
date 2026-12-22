@@ -1,5 +1,9 @@
 import type { Case, CaseEvent } from '@/lib/api-types';
 import { formatIstStamp, isValidBankUtr, type EvidenceItem } from '@/lib/dueback-engine';
+import {
+  buildCustomerResolutionReport,
+  type CustomerResolutionReport,
+} from '@/lib/resolution-calendar';
 
 export interface UnifiedRefundPayload {
   id: string;
@@ -14,6 +18,7 @@ export interface UnifiedRefundPayload {
   referenceAddedAt?: string;
   creditConfirmedAt?: string;
   updatedAt: string;
+  report?: CustomerResolutionReport;
 }
 
 function isIsoTimestamp(value?: string): value is string {
@@ -136,7 +141,7 @@ function findCreditProof(c: Case): {
   };
 }
 
-export function caseToEmbedPayload(c: Case): UnifiedRefundPayload {
+export function caseToEmbedPayload(c: Case, now: Date = new Date()): UnifiedRefundPayload {
   const { bankReference, referenceAddedAt } = findSellerReference(c);
   const { creditUtr, creditNote, creditConfirmedAt } = findCreditProof(c);
 
@@ -165,6 +170,7 @@ export function caseToEmbedPayload(c: Case): UnifiedRefundPayload {
     initiatedAt,
     ...(creditConfirmedAt ? { creditConfirmedAt } : {}),
     updatedAt: c.updatedAt,
+    report: buildCustomerResolutionReport(c, now),
   };
 }
 

@@ -1,5 +1,29 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+
+const generateContentMock = vi.fn();
+const googleGenAIConstructorMock = vi.fn();
+
+vi.mock('@google/genai', () => {
+  return {
+    Type: {
+      OBJECT: 'OBJECT',
+      BOOLEAN: 'BOOLEAN',
+      NUMBER: 'NUMBER',
+      STRING: 'STRING',
+      ARRAY: 'ARRAY',
+    },
+    GoogleGenAI: class MockGoogleGenAI {
+      models = {
+        generateContent: generateContentMock,
+      };
+      constructor(opts: { apiKey?: string }) {
+        googleGenAIConstructorMock(opts);
+      }
+    },
+  };
+});
+
 import type { Case, RiskRow } from '@/lib/api-types';
 import casesFixture from '@/lib/fixtures/cases.json';
 import riskFixture from '@/lib/fixtures/risk.json';
@@ -224,7 +248,18 @@ describe('A0 contract & fixtures', () => {
     );
   });
 
-  it('stubs analyzeEvidence() for bank_sms and return_photo', async () => {
+  afterEach(() => {
+    delete process.env.DEMO_AI_MODE;
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_MODEL;
+    generateContentMock.mockReset();
+    googleGenAIConstructorMock.mockReset();
+  });
+
+  it('uses fixtures offline without filename heuristics and calls @google/genai when live', async () => {
+    delete process.env.DEMO_AI_MODE;
+    delete process.env.GEMINI_API_KEY;
+
     const smsRes = await analyzeEvidence({
       caseId: 'RF-2026-4999',
       type: 'bank_sms',
@@ -235,12 +270,61 @@ describe('A0 contract & fixtures', () => {
     expect(smsRes.extractedAmountInr).toBe(4999);
     expect(smsRes.provider).toBe('fixtures');
 
-    const photoRes = await analyzeEvidence({
+    // Offline photo path does NOT use filename/text heuristics
+    const photoOfflineRes = await analyzeEvidence({
       caseId: 'RF-2026-4812',
       type: 'return_photo',
-      fileName: 'keyboard-return.jpg',
+      fileName: 'wrong-mismatch-name.jpg',
     });
-    expect(photoRes.signal).toBe('photo_match');
-    expect(photoRes.provider).toBe('fixtures');
+    expect(photoOfflineRes.signal).toBe('photo_match');
+    expect(photoOfflineRes.provider).toBe('fixtures');
+
+    // Live path with DEMO_AI_MODE=live and GEMINI_API_KEY invokes @google/genai with image bytes
+    process.env.DEMO_AI_MODE = 'live';
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    process.env.GEMINI_MODEL = 'gemini-2.5-flash';
+
+    generateContentMock.mockResolvedValueOnce({
+      text: JSON.stringify({
+        matchesExpectedProduct: false,
+        confidence: 0.92,
+        summary: 'Photo shows a black plastic mouse instead of the brass desk lamp.',
+        matchedProductAttributes: [],
+        discrepancies: ['Product category mismatch'],
+      }),
+    });
+
+    const liveMismatch = await analyzeEvidence({
+      caseId: 'RF-2026-4812',
+      type: 'return_photo',
+      imageBase64: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+      mimeType: 'image/jpeg',
+      fileName: 'perfectly-fine-filename.jpg',
+      product: {
+        id: 'PROD-LAMP-01',
+        title: 'Handloom Brass Desk Lamp',
+        description: 'Brushed brass table lamp',
+        category: 'Home Lighting',
+        brand: 'Kaveri Studio',
+        attributes: { color: 'Antique Brass' },
+      },
+    });
+
+    expect(googleGenAIConstructorMock).toHaveBeenCalledWith({ apiKey: 'test-gemini-key' });
+    expect(generateContentMock).toHaveBeenCalledTimes(1);
+    const callArg = generateContentMock.mock.calls[0]?.[0] as {
+      model: string;
+      contents: Array<{ text?: string; inlineData?: { data: string; mimeType: string } }>;
+    };
+    expect(callArg.model).toBe('gemini-2.5-flash');
+    expect(callArg.contents[1]?.inlineData).toEqual({
+      mimeType: 'image/jpeg',
+      data: '/9j/4AAQSkZJRg==',
+    });
+    expect(liveMismatch.provider).toBe('gemini');
+    expect(liveMismatch.model).toBe('gemini-2.5-flash');
+    expect(liveMismatch.signal).toBe('photo_mismatch');
+    expect(liveMismatch.confidence).toBe(0.92);
+    expect(liveMismatch.discrepancies).toEqual(['Product category mismatch']);
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { gsap, prefersReducedMotion } from './gsap';
 
@@ -16,12 +16,12 @@ export function PageTransition({ labels = {} }: { labels?: Record<string, string
   const st = useRef({ at: 0, from: '', up: false, timers: [] as number[] });
   const prev = useRef(path);
 
-  const clearTimers = () => {
+  const clearTimers = useCallback(() => {
     st.current.timers.forEach((t) => clearTimeout(t));
     st.current.timers = [];
-  };
+  }, []);
 
-  const lift = () => {
+  const lift = useCallback(() => {
     const s = sheet.current;
     if (!s || !st.current.up) return;
     st.current.up = false;
@@ -38,7 +38,7 @@ export function PageTransition({ labels = {} }: { labels?: Record<string, string
         s.classList.remove('is-waiting');
       },
     });
-  };
+  }, [clearTimers]);
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -77,7 +77,7 @@ export function PageTransition({ labels = {} }: { labels?: Record<string, string
       document.removeEventListener('focusin', prefetch, true);
       document.removeEventListener('touchstart', prefetch, true);
     };
-  }, [router, labels]);
+  }, [router, labels, clearTimers, lift]);
 
   useEffect(() => {
     if (prev.current === path) return;
@@ -86,7 +86,7 @@ export function PageTransition({ labels = {} }: { labels?: Record<string, string
     window.scrollTo(0, 0);
     lift();
     if (location.hash) setTimeout(() => document.querySelector(location.hash)?.scrollIntoView(), 450);
-  }, [path]);
+  }, [path, lift]);
 
   return (
     <div ref={sheet} className="sheet" aria-hidden="true">

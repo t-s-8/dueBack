@@ -1,5 +1,5 @@
 import { verifyWidgetTokenFromValue } from '@/server/auth';
-import { loadCaseWithOverdueRefresh } from '@/server/case-service';
+import { getMarketplaceNow, refreshCaseOverdue } from '@/server/clock';
 import { corsOptionsResponse, handleRouteError, HttpError } from '@/server/http';
 import { caseToEmbedPayload } from '@/server/refund-views';
 import { getRepos, NotFoundError } from '@/server/repos';
@@ -30,21 +30,28 @@ export async function GET(request: Request) {
   try {
     const claims = await verifyWidgetTokenFromValue(rawToken);
     const repos = getRepos();
-    const marketplace = await repos.marketplaces.findById(claims.marketplaceId);
+    const [marketplace, existing] = await Promise.all([
+      repos.marketplaces.findById(claims.marketplaceId),
+      repos.cases.findById(claims.marketplaceId, claims.caseId),
+    ]);
     if (!marketplace) {
       throw new NotFoundError(`Marketplace ${claims.marketplaceId} not found.`);
     }
-
-    const found = await loadCaseWithOverdueRefresh(repos, marketplace, claims.caseId);
-    if (found.customerId !== claims.customerId) {
+    if (!existing) {
+      throw new NotFoundError(`Case ${claims.caseId} not found.`);
+    }
+    if (existing.customerId !== claims.customerId) {
       throw new HttpError(403, 'forbidden', 'Widget token customer mismatch.');
     }
+
+    const now = getMarketplaceNow(marketplace);
+    const found = await refreshCaseOverdue(repos, marketplace, existing, now);
 
     return Response.json(
       {
         ok: true,
         orderId: found.orderId,
-        refund: caseToEmbedPayload(found),
+        refund: caseToEmbedPayload(found, now),
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );

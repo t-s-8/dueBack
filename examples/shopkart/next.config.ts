@@ -1,5 +1,14 @@
 import type { NextConfig } from 'next';
 
-const nextConfig: NextConfig = {};
+const duebackUrl =
+  process.env.DUEBACK_URL?.trim() ||
+  process.env.NEXT_PUBLIC_DUEBACK_URL?.trim() ||
+  (process.env.NODE_ENV === 'development' ? 'http://localhost:3000' : '');
+
+const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_DUEBACK_URL: duebackUrl,
+  },
+};
 
 export default nextConfig;

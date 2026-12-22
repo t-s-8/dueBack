@@ -1,5 +1,6 @@
 import { authenticateMarketplace, signWidgetToken } from '@/server/auth';
 import { loadCaseWithOverdueRefresh } from '@/server/case-service';
+import { getMarketplaceNow, refreshCaseOverdue } from '@/server/clock';
 import { corsOptionsResponse, handleRouteError, HttpError, parseJson } from '@/server/http';
 import { getRepos, NotFoundError } from '@/server/repos';
 import { SessionAliasBodySchema } from '@/server/schemas';
@@ -26,7 +27,12 @@ export async function POST(request: Request) {
       if (!byOrder) {
         throw new NotFoundError(`No case found for order ${body.orderId}.`);
       }
-      targetCase = await loadCaseWithOverdueRefresh(repos, marketplace, byOrder.id);
+      targetCase = await refreshCaseOverdue(
+        repos,
+        marketplace,
+        byOrder,
+        getMarketplaceNow(marketplace)
+      );
     }
 
     if (!targetCase) {

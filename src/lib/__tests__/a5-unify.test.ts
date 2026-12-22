@@ -143,9 +143,31 @@ describe('A5 unified data path (ShopKart -> Embed -> Seller -> Console)', () => 
     );
     expect(statusBearerRes.status).toBe(200);
 
-    // 4. Seller Desk lists the same case and attaches a bank reference (actor: 'seller')
-    const sellerListRes = await getSellerRefunds(
+    // 4. Seller Desk rejects unauthenticated/wrong-key requests (401), then allows authenticated seller calls
+    const unauthSellerGet = await getSellerRefunds(
       new Request('http://localhost:3000/api/v1/seller/refunds')
+    );
+    expect(unauthSellerGet.status).toBe(401);
+
+    const wrongKeySellerGet = await getSellerRefunds(
+      new Request('http://localhost:3000/api/v1/seller/refunds', {
+        headers: { 'x-dueback-key': 'wrong-key' },
+      })
+    );
+    expect(wrongKeySellerGet.status).toBe(401);
+
+    const unauthSellerPost = await postSellerRefund(
+      jsonReq('http://localhost:3000/api/v1/seller/refunds', 'POST', {
+        orderId: 'ORD-SHOP-88412',
+        bankReference: 'UTR634590128841',
+      })
+    );
+    expect(unauthSellerPost.status).toBe(401);
+
+    const sellerListRes = await getSellerRefunds(
+      new Request('http://localhost:3000/api/v1/seller/refunds', {
+        headers: { 'x-dueback-key': TEST_API_KEY },
+      })
     );
     expect(sellerListRes.status).toBe(200);
     const sellerListBody = (await sellerListRes.json()) as {
@@ -156,10 +178,15 @@ describe('A5 unified data path (ShopKart -> Embed -> Seller -> Console)', () => 
     expect(sellerListBody.refunds.some((r) => r.orderId === 'ORD-SHOP-88412')).toBe(true);
 
     const sellerPostRes = await postSellerRefund(
-      jsonReq('http://localhost:3000/api/v1/seller/refunds', 'POST', {
-        orderId: 'ORD-SHOP-88412',
-        bankReference: 'UTR634590128841',
-      })
+      jsonReq(
+        'http://localhost:3000/api/v1/seller/refunds',
+        'POST',
+        {
+          orderId: 'ORD-SHOP-88412',
+          bankReference: 'UTR634590128841',
+        },
+        { 'x-dueback-key': TEST_API_KEY }
+      )
     );
     expect(sellerPostRes.status).toBe(200);
     const sellerPostBody = (await sellerPostRes.json()) as {

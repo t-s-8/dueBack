@@ -1,6 +1,6 @@
 'use client';
 
-import { createElement, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { gsap, prefersReducedMotion } from './gsap';
 
 export function RollText({ text }: { text: string }) {
@@ -60,7 +60,32 @@ export function FillText({
       {w}{' '}
     </span>
   ));
-  return createElement(as, { ref, className }, words);
+  if (as === 'h2') {
+    return (
+      <h2 ref={ref as React.RefObject<HTMLHeadingElement>} className={className}>
+        {words}
+      </h2>
+    );
+  }
+  if (as === 'h3') {
+    return (
+      <h3 ref={ref as React.RefObject<HTMLHeadingElement>} className={className}>
+        {words}
+      </h3>
+    );
+  }
+  if (as === 'div') {
+    return (
+      <div ref={ref as React.RefObject<HTMLDivElement>} className={className}>
+        {words}
+      </div>
+    );
+  }
+  return (
+    <p ref={ref as React.RefObject<HTMLParagraphElement>} className={className}>
+      {words}
+    </p>
+  );
 }
 
 export function fitText(el: HTMLElement) {

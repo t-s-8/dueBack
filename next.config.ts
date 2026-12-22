@@ -7,7 +7,6 @@ const allowedOrigins = rawAllowedOrigins
   .filter(Boolean);
 
 const frameAncestors = ["'self'", ...allowedOrigins].join(" ");
-const corsOrigin = allowedOrigins[0] ?? "http://localhost:3001";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -27,20 +26,6 @@ const nextConfig: NextConfig = {
         value: `frame-ancestors ${frameAncestors}`,
       },
     ];
-    const corsHeaders = [
-      {
-        key: "Access-Control-Allow-Origin",
-        value: corsOrigin,
-      },
-      {
-        key: "Access-Control-Allow-Methods",
-        value: "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-      },
-      {
-        key: "Access-Control-Allow-Headers",
-        value: "Content-Type, Authorization, x-dueback-key, x-console-password",
-      },
-    ];
     return [
       {
         source: "/embed",
@@ -49,10 +34,6 @@ const nextConfig: NextConfig = {
       {
         source: "/embed/:path*",
         headers: embedHeaders,
-      },
-      {
-        source: "/api/v1/:path*",
-        headers: corsHeaders,
       },
     ];
   },
