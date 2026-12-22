@@ -173,7 +173,7 @@ export function LandingStory() {
     );
 
     cards.forEach((card, idx) => {
-      const offsetY = idx % 2 === 0 ? -36 - idx * 8 : 34 + idx * 6;
+      const offsetY = idx % 2 === 0 ? -16 - idx * 3 : 18 + idx * 3;
       tl.fromTo(
         card,
         { y: offsetY, opacity: 0.35 },
@@ -645,37 +645,34 @@ export function LandingStory() {
           className="ledger-desk-dark text-[var(--ink-on-dark)]"
           build={buildBlindChapter}
           back={
-            <div className="h-full w-full flex flex-col justify-between pt-24 pb-10 px-10 max-w-7xl mx-auto">
-              <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-[var(--ink-on-dark-3)]">
-                02 · The Five-Party Blind Spot
-              </div>
-              <div className="font-serif text-[14vw] leading-none tracking-[-0.04em] text-[rgba(245,241,232,0.03)] select-none pointer-events-none">
+            <div className="h-full w-full flex items-center justify-center px-10 max-w-7xl mx-auto">
+              <div className="font-serif text-[13vw] leading-none tracking-[-0.04em] text-[rgba(245,241,232,0.03)] select-none pointer-events-none">
                 FIVE RAILS
-              </div>
-              <div className="font-mono text-[11px] text-[var(--ink-on-dark-3)]">
-                Each party gives a factually true answer that leaves the shopper nowhere.
               </div>
             </div>
           }
           front={
-            <div className="h-full w-full max-w-7xl mx-auto px-8 flex flex-col justify-center gap-10">
-              <div className="blind-heading max-w-2xl space-y-3">
-                <h2 className="font-serif text-4xl lg:text-6xl leading-[1.02] tracking-[-0.025em]">
+            <div className="h-full w-full max-w-7xl mx-auto px-8 pt-24 pb-8 flex flex-col justify-center gap-6 lg:gap-8">
+              <div className="blind-heading max-w-2xl space-y-2.5">
+                <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-[var(--ink-on-dark-3)]">
+                  02 · The Five-Party Blind Spot
+                </div>
+                <h2 className="font-serif text-4xl lg:text-[52px] xl:text-6xl leading-[1.02] tracking-[-0.025em]">
                   Five parties hold fragments.{' '}
                   <span className="italic text-[var(--ink-on-dark-2)]">
                     None holds the trail.
                   </span>
                 </h2>
-                <p className="text-base text-[var(--ink-on-dark-2)] max-w-[54ch]">
+                <p className="text-sm lg:text-base text-[var(--ink-on-dark-2)] max-w-[54ch]">
                   Every entity along the refund chain can truthfully point elsewhere. The customer
                   becomes the integration layer—hunting UTRs, screenshots, and bank entries by hand.
                 </p>
               </div>
 
               {/* Alignment track & 5 party cards */}
-              <div className="relative pt-4">
+              <div className="relative py-6">
                 <div
-                  className="align-rule absolute top-[52%] inset-x-0 h-px bg-[var(--accent)] opacity-75"
+                  className="align-rule absolute top-1/2 inset-x-0 h-px bg-[var(--accent)] opacity-75"
                   aria-hidden="true"
                 />
                 <div className="relative grid grid-cols-5 gap-4">
@@ -714,7 +711,7 @@ export function LandingStory() {
                   ].map((item) => (
                     <div
                       key={item.step}
-                      className={`blind-card rounded-2xl p-5 border flex flex-col justify-between min-h-[210px] ${
+                      className={`blind-card rounded-2xl p-4 lg:p-5 border flex flex-col justify-between min-h-[188px] lg:min-h-[202px] ${
                         item.isBreak
                           ? 'bg-[#2A2020] border-[var(--accent)]'
                           : 'bg-[var(--surface-dark-2)] border-[var(--line-on-dark)]'
@@ -731,7 +728,7 @@ export function LandingStory() {
                         )}
                       </div>
                       <div className="space-y-2 my-3">
-                        <h3 className="font-serif text-2xl text-[var(--ink-on-dark)]">
+                        <h3 className="font-serif text-xl lg:text-2xl text-[var(--ink-on-dark)]">
                           {item.party}
                         </h3>
                         <p className="text-xs leading-relaxed text-[var(--ink-on-dark-2)]">
@@ -746,14 +743,17 @@ export function LandingStory() {
                 </div>
               </div>
 
-              <div className="gap-callout flex items-center justify-between rounded-xl px-5 py-3.5 border border-[var(--accent-border)] bg-[rgba(184,59,40,0.12)] max-w-3xl">
-                <div className="flex items-center gap-3 text-sm text-[var(--ink-on-dark)]">
+              <div className="gap-callout flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex items-center gap-3 rounded-xl px-5 py-3 border border-[var(--accent-border)] bg-[rgba(184,59,40,0.12)] max-w-3xl text-sm text-[var(--ink-on-dark)]">
                   <IconBreak size={18} className="text-[#E69385] shrink-0" />
                   <span>
                     Dueback aligns all five ledgers on one timeline so the gap between Acquiring
                     Bank and Issuing Bank cannot hide behind partial truths.
                   </span>
                 </div>
+                <p className="font-mono text-[11px] text-[var(--ink-on-dark-3)] lg:text-right max-w-[34ch]">
+                  Each party gives a factually true answer that leaves the shopper nowhere.
+                </p>
               </div>
             </div>
           }
