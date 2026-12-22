@@ -71,33 +71,6 @@ const REAL_SCREENSHOTS = [
 
 const CLI_COMMAND = 'node ../../packages/cli/index.js init';
 
-type StackPreset = 'nextjs' | 'node' | 'fastapi';
-
-const INTEGRATION_PROMPTS: Record<StackPreset, { label: string; prompt: string }> = {
-  nextjs: {
-    label: 'Next.js + Supabase',
-    prompt: `Integrate Dueback refund resolution into my Next.js App Router + Supabase store:
-1. Env (.env.local): Add DUEBACK_URL=http://localhost:3000 and DUEBACK_SECRET=<your_secret> (never expose to client).
-2. Backend (app/api/dueback/cancel/route.ts): On order cancellation, call POST $DUEBACK_URL/api/v1/refunds with { orderId, amount, status: "initiated" } and POST $DUEBACK_URL/api/v1/sessions with { orderId } using Authorization: Bearer $DUEBACK_SECRET.
-3. Database: Store the returned token/case reference alongside the order row in Supabase.
-4. UI (components/DuebackStatus.tsx): Render <iframe src="$DUEBACK_URL/embed?token=..." /> under "Refund tracker" on the My Orders page.`,
-  },
-  node: {
-    label: 'Node / Express',
-    prompt: `Integrate Dueback into my Node/Express + Postgres backend and React frontend:
-1. Env (.env): Add DUEBACK_URL and DUEBACK_SECRET.
-2. Backend route (POST /orders/:id/cancel): Mark order cancelled in DB, call POST $DUEBACK_URL/api/v1/refunds + POST $DUEBACK_URL/api/v1/sessions with Bearer $DUEBACK_SECRET, and save the token.
-3. UI: Mount <iframe src="$DUEBACK_URL/embed?token=<token>" /> inside the order status card; Dueback handles 3s polling, seller UTR matching, and customer SMS verification.`,
-  },
-  fastapi: {
-    label: 'FastAPI + Postgres',
-    prompt: `Integrate Dueback into my FastAPI + Postgres service and frontend:
-1. Env (.env): Set DUEBACK_URL and DUEBACK_SECRET.
-2. Endpoint (POST /orders/{order_id}/cancel): Commit cancellation in Postgres, then use httpx to call POST /api/v1/refunds and POST /api/v1/sessions with Bearer $DUEBACK_SECRET and return { "token": ... }.
-3. UI: Embed <iframe src="$DUEBACK_URL/embed?token={token}" /> on the customer order page.`,
-  },
-};
-
 export function LandingStory() {
   const { cases, addCustomerEvidence, sendEscalation, resetDemoData } = useDueback();
   const flagship = cases.find((c) => c.id === 'RF-2026-4999') ?? cases[0];
@@ -108,9 +81,6 @@ export function LandingStory() {
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [heroPrompt, setHeroPrompt] = useState('');
   const [heroPromptMsg, setHeroPromptMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [heroTab, setHeroTab] = useState<'prompt' | 'cli' | 'sms'>('prompt');
-  const [stackPreset, setStackPreset] = useState<StackPreset>('nextjs');
-  const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [copiedCli, setCopiedCli] = useState(false);
   const [activeNav, setActiveNav] = useState('hero');
   const [showScrollCue, setShowScrollCue] = useState(true);
@@ -268,17 +238,6 @@ export function LandingStory() {
     }
   };
 
-  const handleCopyPrompt = async () => {
-    try {
-      await navigator.clipboard.writeText(INTEGRATION_PROMPTS[stackPreset].prompt);
-      setCopiedPrompt(true);
-      setTimeout(() => setCopiedPrompt(false), 1800);
-    } catch {
-      setCopiedPrompt(true);
-      setTimeout(() => setCopiedPrompt(false), 1800);
-    }
-  };
-
   return (
     <div className="relative min-h-screen">
       <NavBar />
@@ -329,10 +288,10 @@ export function LandingStory() {
       >
         <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center my-auto">
           {/* Left: Editorial Statement & Primary Actions */}
-          <div className="lg:col-span-6 space-y-5">
+          <div className="lg:col-span-6 space-y-7">
             <h1
               ref={heroTitleRef}
-              className="font-serif text-[clamp(44px,5.6vw,84px)] leading-[0.94] tracking-[-0.03em] text-[var(--ink)]"
+              className="font-serif text-[clamp(48px,6.4vw,94px)] leading-[0.94] tracking-[-0.03em] text-[var(--ink)]"
             >
               Your refund was issued.{' '}
               <span className="italic block text-[var(--accent)] mt-1">
@@ -347,169 +306,89 @@ export function LandingStory() {
                 a deadline.
               </p>
 
-              {/* Hero Front-Door Integration Box: AI Prompt + CLI Command + Live SMS Check */}
+              {/* Hero Front-Door Command & Prompt Box */}
               <div className="rounded-[20px] bg-[var(--surface)] border border-[var(--line-strong)] shadow-[var(--shadow-paper)] overflow-hidden">
-                {/* Tab Switcher Header */}
-                <div className="px-4 py-2.5 bg-[var(--surface-2)] border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-1 rounded-lg p-0.5 bg-[rgba(24,26,29,0.05)]">
-                    {(
-                      [
-                        ['prompt', 'AI Integration Prompt'],
-                        ['cli', 'CLI Command'],
-                        ['sms', 'Test SMS / UTR'],
-                      ] as const
-                    ).map(([key, label]) => (
+                <form onSubmit={handleHeroPromptSubmit} className="p-4 sm:p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
+                      Paste bank SMS or UTR for #{flagship.id}
+                    </span>
+                    <div className="flex items-center gap-1.5">
                       <button
-                        key={key}
                         type="button"
-                        onClick={() => setHeroTab(key)}
-                        className={`px-2.5 py-1 rounded-md font-mono text-[11px] transition-colors cursor-pointer ${
-                          heroTab === key
-                            ? 'bg-[var(--surface)] text-[var(--ink)] font-medium shadow-xs'
-                            : 'text-[var(--ink-2)] hover:text-[var(--ink)]'
-                        }`}
+                        onClick={() =>
+                          setHeroPrompt('04 Dec DR Rs 4,999 BAZAARNORTH · No credit posted')
+                        }
+                        className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] font-mono text-[10px] text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
                       >
-                        {label}
+                        Sample: Debit only
                       </button>
-                    ))}
-                  </div>
-
-                  <Link
-                    href="/architecture"
-                    data-label="System Architecture"
-                    className="font-mono text-[10.5px] text-[var(--accent-ink)] editorial-link"
-                  >
-                    Architecture
-                  </Link>
-                </div>
-
-                {heroTab === 'prompt' && (
-                  <div className="p-4 sm:p-5 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
-                        Paste into Cursor, Claude Code, or Antigravity
-                      </span>
-                      <div className="flex items-center gap-1">
-                        {(Object.keys(INTEGRATION_PROMPTS) as StackPreset[]).map((s) => (
-                          <button
-                            key={s}
-                            type="button"
-                            onClick={() => setStackPreset(s)}
-                            className={`px-2 py-0.5 rounded-md font-mono text-[10px] border cursor-pointer transition-colors ${
-                              stackPreset === s
-                                ? 'bg-[var(--ink)] text-[var(--page)] border-[var(--ink)]'
-                                : 'bg-[var(--surface-2)] text-[var(--ink-2)] border-[var(--line)] hover:text-[var(--ink)]'
-                            }`}
-                          >
-                            {INTEGRATION_PROMPTS[s].label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <pre className="whitespace-pre-wrap font-mono text-[11px] leading-[1.5] text-[var(--ink)] bg-[var(--surface-2)] rounded-xl p-3 border border-[var(--line)] max-h-28 overflow-y-auto archival-scroll">
-                      {INTEGRATION_PROMPTS[stackPreset].prompt}
-                    </pre>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                      <span className="font-mono text-[10.5px] text-[var(--ink-3)]">
-                        Wires .env, backend API, DB state &amp; /embed UI
-                      </span>
                       <button
                         type="button"
-                        onClick={handleCopyPrompt}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] bg-[var(--accent)] text-[var(--surface)] text-xs font-medium hover:bg-[var(--accent-hover)] transition-colors cursor-pointer"
+                        onClick={() =>
+                          setHeroPrompt('Credited Rs 4,999 via UTR 634590128841 BAZAARNORTH')
+                        }
+                        className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] font-mono text-[10px] text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
                       >
-                        <span>{copiedPrompt ? 'Copied Prompt' : 'Copy Integration Prompt'}</span>
-                        <IconArrow size={14} />
+                        Sample: Credit UTR
                       </button>
                     </div>
                   </div>
-                )}
 
-                {heroTab === 'cli' && (
-                  <div className="p-4 sm:p-5 space-y-3">
-                    <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-                      Run inside any Next.js App Router store to scaffold{' '}
-                      <code className="font-mono text-[var(--ink)]">.env.local</code>,{' '}
-                      <code className="font-mono text-[var(--ink)]">api/dueback/cancel/route.ts</code>,
-                      and <code className="font-mono text-[var(--ink)]">components/DuebackStatus.tsx</code>.
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      type="text"
+                      value={heroPrompt}
+                      onChange={(e) => setHeroPrompt(e.target.value)}
+                      placeholder="e.g. Credited Rs 4,999 via UTR 634590128841"
+                      aria-label="Paste bank SMS or UTR to verify"
+                      className="flex-1 h-11 px-3.5 rounded-xl glass-inset font-mono text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)]"
+                    />
+                    <button
+                      type="submit"
+                      className="inline-flex items-center justify-center gap-2 px-4 h-11 rounded-[10px] bg-[var(--accent)] text-[var(--surface)] text-xs font-medium hover:bg-[var(--accent-hover)] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <span>Run Check</span>
+                      <IconArrow size={15} />
+                    </button>
+                  </div>
+
+                  {heroPromptMsg && (
+                    <p
+                      role="status"
+                      className="font-mono text-[11px]"
+                      style={{ color: heroPromptMsg.ok ? 'var(--sage)' : 'var(--accent-ink)' }}
+                    >
+                      {heroPromptMsg.text}
                     </p>
-                    <div className="flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 bg-[var(--surface-2)] border border-[var(--line)]">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono text-xs text-[var(--accent)] font-medium">$</span>
-                        <code className="font-mono text-xs text-[var(--ink)] truncate">
-                          {CLI_COMMAND}
-                        </code>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleCopyCli}
-                        className="px-3 py-1.5 rounded-lg bg-[var(--ink)] text-[var(--page)] font-mono text-[11px] hover:bg-[var(--accent)] transition-colors cursor-pointer shrink-0"
-                      >
-                        {copiedCli ? 'Copied' : 'Copy CLI'}
-                      </button>
-                    </div>
+                  )}
+                </form>
+
+                {/* CLI Integration Command Strip */}
+                <div className="px-4 sm:px-5 py-3 bg-[var(--surface-2)] border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-mono text-[11px] text-[var(--accent)] font-medium">$</span>
+                    <code className="font-mono text-xs text-[var(--ink)] truncate">
+                      {CLI_COMMAND}
+                    </code>
                   </div>
-                )}
-
-                {heroTab === 'sms' && (
-                  <form onSubmit={handleHeroPromptSubmit} className="p-4 sm:p-5 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
-                        Test deterministic matcher on #{flagship.id}
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setHeroPrompt('04 Dec DR Rs 4,999 BAZAARNORTH · No credit posted')
-                          }
-                          className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] font-mono text-[10px] text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
-                        >
-                          Debit only
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setHeroPrompt('Credited Rs 4,999 via UTR 634590128841 BAZAARNORTH')
-                          }
-                          className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] font-mono text-[10px] text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
-                        >
-                          Credit UTR
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-2.5">
-                      <input
-                        type="text"
-                        value={heroPrompt}
-                        onChange={(e) => setHeroPrompt(e.target.value)}
-                        placeholder="e.g. Credited Rs 4,999 via UTR 634590128841"
-                        aria-label="Paste bank SMS or UTR to verify"
-                        className="flex-1 h-11 px-3.5 rounded-xl glass-inset font-mono text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)]"
-                      />
-                      <button
-                        type="submit"
-                        className="inline-flex items-center justify-center gap-2 px-4 h-11 rounded-[10px] bg-[var(--accent)] text-[var(--surface)] text-xs font-medium hover:bg-[var(--accent-hover)] transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        <span>Run Check</span>
-                        <IconArrow size={15} />
-                      </button>
-                    </div>
-
-                    {heroPromptMsg && (
-                      <p
-                        role="status"
-                        className="font-mono text-[11px]"
-                        style={{ color: heroPromptMsg.ok ? 'var(--sage)' : 'var(--accent-ink)' }}
-                      >
-                        {heroPromptMsg.text}
-                      </p>
-                    )}
-                  </form>
-                )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleCopyCli}
+                      className="px-2.5 py-1 rounded-md bg-[var(--surface)] border border-[var(--line-strong)] font-mono text-[10.5px] text-[var(--ink)] hover:border-[var(--ink)] transition-colors cursor-pointer"
+                    >
+                      {copiedCli ? 'Copied' : 'Copy CLI'}
+                    </button>
+                    <Link
+                      href="/architecture"
+                      data-label="System Architecture"
+                      className="font-mono text-[10.5px] text-[var(--accent-ink)] editorial-link"
+                    >
+                      Architecture
+                    </Link>
+                  </div>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
