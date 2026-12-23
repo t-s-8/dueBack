@@ -14,6 +14,9 @@ const NAV_LINKS = [
   { href: '/architecture', label: 'Architecture', transitionLabel: 'System Architecture' },
 ];
 
+const rawShopkartUrl = process.env.NEXT_PUBLIC_SHOPKART_URL?.trim() ?? '';
+const SHOPKART_URL = /^https?:\/\//i.test(rawShopkartUrl) ? rawShopkartUrl : '';
+
 export function NavBar() {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
@@ -31,7 +34,7 @@ export function NavBar() {
         aria-label="Primary navigation"
         className={`pointer-events-auto mx-auto flex items-center justify-between transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           scrolled
-            ? 'max-w-4xl rounded-2xl glass-strong px-4 sm:px-5 py-2.5'
+            ? `${SHOPKART_URL ? 'max-w-5xl' : 'max-w-4xl'} rounded-2xl glass-strong px-4 sm:px-5 py-2.5`
             : 'max-w-7xl rounded-2xl px-2 sm:px-4 py-3 bg-transparent border border-transparent'
         }`}
       >
@@ -77,6 +80,17 @@ export function NavBar() {
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {SHOPKART_URL && (
+            <a
+              href={SHOPKART_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden sm:inline-flex items-center gap-1 whitespace-nowrap px-3 py-1.5 sm:py-2 rounded-[10px] text-xs sm:text-[13px] font-medium glass-inset text-[var(--ink)] hover:bg-[var(--surface)] transition-colors duration-200"
+            >
+              <span>See it in a store</span>
+              <IconArrowUpRight size={13} />
+            </a>
+          )}
           {pathname !== '/customer' && (
             <Link
               href="/customer"

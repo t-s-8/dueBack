@@ -103,10 +103,12 @@ Copy `.env.example` to `.env.local` (never commit `.env.local` or real secret va
 | `GEMINI_API_KEY` | Server | Google Gemini API key used by `@google/genai` when `DEMO_AI_MODE=live`. |
 | `GEMINI_MODEL` | Server | Gemini model ID (defaults to `gemini-2.5-flash`). |
 | `DEMO_AI_MODE` | Server | `live` to call Gemini (`GEMINI_API_KEY` required), or `fixtures` for offline deterministic mode. |
-| `ALLOWED_ORIGINS` | Server / Config | Comma-separated origins permitted in `/embed` `CSP frame-ancestors` and `/api/v1/*` CORS (defaults to `http://localhost:3001`). |
+| `ALLOWED_ORIGINS` | Server / Config | Comma-separated origins permitted in `/embed` `CSP frame-ancestors` and `/api/v1/*` CORS (e.g., `http://localhost:3001,https://your-shopkart.vercel.app`). **Must include the deployed ShopKart origin** in Vercel or the iframe is silently blocked by the browser. |
+| `NEXT_PUBLIC_SHOPKART_URL` | Client / Config | Optional deployed ShopKart storefront URL (`https://your-shopkart.vercel.app`) for the `"See it in a store"` link in the top navbar. Hidden entirely when unset. |
 
-For the example store (`examples/shopkart/.env.local`):
-- `DUEBACK_URL` — Dueback origin (e.g., `http://localhost:3000`; exposed as `NEXT_PUBLIC_DUEBACK_URL` for `<DuebackStatus />`, falling back to `http://localhost:3000` only in development).
+For the example store (`examples/shopkart/.env.local` locally, or Vercel env vars in production):
+- `DUEBACK_URL` — Dueback origin (e.g., `http://localhost:3000` locally, `https://due-back-ivory.vercel.app` in production; exposed as `NEXT_PUBLIC_DUEBACK_URL` by `examples/shopkart/next.config.ts` for `<DuebackStatus />`, falling back to `http://localhost:3000` only when `NODE_ENV === 'development'`).
+- `NEXT_PUBLIC_DUEBACK_URL` — Optional explicit client-side override if set separately from `DUEBACK_URL`.
 - `DUEBACK_SECRET` — Server-side marketplace key matching `DEMO_API_KEY` / `marketplaces.api_key`.
 
 ---
@@ -174,4 +176,12 @@ npm run test:golden
    - Import the repository with framework preset **Next.js** and root directory `./`.
    - Set all server environment variables from Section 5 (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, `DEMO_API_KEY`, `DEMO_CONSOLE_PASSWORD`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `DEMO_AI_MODE`, and `ALLOWED_ORIGINS` set to your deployed storefront origins).
    - Deploy (`npm run build` / `npm start`). In production (`NODE_ENV=production`), missing Supabase credentials or auth secrets fail closed with `503 config_missing`.
-3. **Live URL:** *Not yet deployed/verified from this workspace.* Once deployed on Vercel and verified via `GET /api/health`, update this line with the confirmed deployment URL.
+3. **ShopKart Example Store (Second Vercel Project):**
+   - Import the same repository as a second Vercel project with framework preset **Next.js** and root directory `examples/shopkart`.
+   - Set `DUEBACK_URL=https://due-back-ivory.vercel.app` and `DUEBACK_SECRET` (matching the main app's `DEMO_API_KEY` / `marketplaces.api_key`). Optionally set `NEXT_PUBLIC_DUEBACK_URL=https://due-back-ivory.vercel.app` if configuring client and server separately.
+   - Deploy to get the live ShopKart URL (e.g., `https://<your-shopkart>.vercel.app`).
+   - In the **main dueBack Vercel project**, set:
+     - `ALLOWED_ORIGINS=https://<your-shopkart>.vercel.app` (or comma-separated with any other storefronts — required so `CSP frame-ancestors` allows `/embed` to load inside ShopKart)
+     - `NEXT_PUBLIC_SHOPKART_URL=https://<your-shopkart>.vercel.app` (surfaces the `"See it in a store"` nav link)
+   - Redeploy the main dueBack project so `NEXT_PUBLIC_SHOPKART_URL` and the updated `CSP frame-ancestors` header take effect.
+4. **Live URL:** *Main app URL documented in deployment config: `https://due-back-ivory.vercel.app` (not verified via Vercel CLI from this workspace).*
