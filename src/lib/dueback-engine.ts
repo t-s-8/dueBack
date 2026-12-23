@@ -1,13 +1,3 @@
-/*
- * Dueback Deterministic Case & Rules Engine
- *
- * Principle (§8 of Project Brief):
- * "Deterministic. Rules and reference matching decide whether money is owed and who holds it.
- *  An LLM never decides a financial outcome. AI is used only for document extraction and
- *  plain-language summarising. Each rule carries a source and an effective date, and when a
- *  rule is unclear the engine says it does not know instead of inventing a deadline."
- */
-
 import type {
   Case,
   CaseBreakType,
@@ -182,10 +172,6 @@ export function formatInr(amount: number): string {
   }).format(amount);
 }
 
-/**
- * Deterministic evidence extractor (simulates extraction & summarisation queue).
- * Extracts UTR/RRN patterns, INR amounts, and credit/debit phrasing without making financial decisions.
- */
 export function extractEvidenceFromText(rawText: string): {
   extractedRef?: string;
   extractedAmountInr?: number;
@@ -345,9 +331,6 @@ export function verifyCreditProofAgainstRefund(params: {
   };
 }
 
-/**
- * Official scale & transparent pilot targets from Project Brief (§2, §13, §15).
- */
 export const BRIEF_FACTS = {
   nchTotalCrore: 'Rs 105+ crore',
   nchGrievances: '1,66,189',
@@ -380,9 +363,6 @@ export const BRIEF_FACTS = {
   ],
 };
 
-/**
- * Synthetic sample cases (all entities use .example domains and simulated rail labels).
- */
 export function createInitialCases(): RefundCase[] {
   return [
     {
@@ -1000,11 +980,6 @@ export function createInitialCases(): RefundCase[] {
     },
   ];
 }
-
-/* ───────────────────────────────────────────────────────────────────────────
- * Pure, Server-Safe Case Engine: (case, input, now) => { case, events, ... }
- * Zero browser globals (window, localStorage, React).
- * ─────────────────────────────────────────────────────────────────────────── */
 
 export const PAYMENT_METHOD_DEADLINE_DAYS: Record<PaymentMethod, number> = {
   wallet: 1,
@@ -1665,7 +1640,6 @@ export function createCase(input: CreateCaseInput, now: Date | string): EngineOu
     };
   }
 
-  // Deterministic break matched
   const rule = RULE_TABLE[classification.breakType];
   const deadlineAt = addHoursIso(nowDate, rule.deadlineHours);
   const parties: PartyRecord[] = [
@@ -1969,7 +1943,6 @@ export function applyEvidence(
     };
   }
 
-  // Bank SMS / statement evidence
   const rawText = input.text?.trim() ?? '';
   if (!rawText && !input.extractedRef) {
     return {

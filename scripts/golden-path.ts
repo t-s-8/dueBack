@@ -72,7 +72,6 @@ async function main() {
   let case1!: Case;
   let token1 = '';
 
-  // Step 1: POST /api/v1/orders then POST /api/v1/cases
   await runStep('Step 1: Order + Case creation (UPI healthy ~2d deadline)', async () => {
     const ord = await reqJson<{ ok: boolean; order: { id: string } }>(
       baseUrl,
@@ -128,7 +127,6 @@ async function main() {
     return `Created ${case1.id} (status=${case1.status}, breakType=${case1.ruleMatch.breakType}, deadline=${diffHours.toFixed(1)}h)`;
   });
 
-  // Step 2: Widget token + embed GET (200) + wrong case (403)
   await runStep('Step 2: Widget token scope (200 own case, 403 wrong case)', async () => {
     const tokRes = await reqJson<{ token: string }>(baseUrl, '/api/v1/widget-token', {
       method: 'POST',
@@ -157,7 +155,6 @@ async function main() {
     return `200 on ${case1.id}; 403 on mismatched case`;
   });
 
-  // Step 3: Advance clock 72h -> overdue, escalated, holdingParty set, idempotent across GETs
   await runStep('Step 3: Advance clock 72h + idempotent overdue GETs', async () => {
     const adv = await reqJson<{ overdueCaseIds: string[] }>(
       baseUrl,
@@ -200,7 +197,6 @@ async function main() {
     return `overdue=true, status=${c1.status}, holdingParty=${c1.ruleMatch.holdingParty}, events=${count1} (stable)`;
   });
 
-  // Step 4: Debit SMS must NOT resolve
   await runStep('Step 4: Debit SMS does NOT resolve case', async () => {
     const res = await reqJson<{ case: Case }>(
       baseUrl,
@@ -222,7 +218,6 @@ async function main() {
     return `status=${res.data.case.status} (remained unresolved)`;
   });
 
-  // Step 5: Wrong credit amount must NOT resolve
   await runStep('Step 5: Wrong amount credit SMS does NOT resolve case', async () => {
     const res = await reqJson<{ case: Case }>(
       baseUrl,
@@ -244,7 +239,6 @@ async function main() {
     return `status=${res.data.case.status} (remained unresolved)`;
   });
 
-  // Step 6: Matching credit SMS resolves case
   await runStep('Step 6: Valid credit SMS resolves case', async () => {
     const res = await reqJson<{ case: Case }>(
       baseUrl,
@@ -267,7 +261,6 @@ async function main() {
     return `status=${res.data.case.status}, credited=true`;
   });
 
-  // Step 7: Second case + return_photo wrong-item.jpg -> EVIDENCE_MISMATCH + human-review flag
   await runStep('Step 7: Return photo mismatch flags EVIDENCE_MISMATCH + human review', async () => {
     const created2 = await reqJson<{ case: Case }>(baseUrl, '/api/v1/cases', {
       method: 'POST',
@@ -330,7 +323,6 @@ async function main() {
     return `case=${case2.id}, EVIDENCE_MISMATCH=true, humanReviewRequired=true`;
   });
 
-  // Step 8: Console risk endpoints have >= 1 REVIEW_REQUIRED row each
   await runStep('Step 8: Console risk customers & sellers include REVIEW_REQUIRED', async () => {
     const custRes = await reqJson<{ rows: RiskRow[] }>(
       baseUrl,
@@ -352,7 +344,6 @@ async function main() {
     return `customers REVIEW_REQUIRED=${custReview.length}, sellers REVIEW_REQUIRED=${sellReview.length}`;
   });
 
-  // Step 9: demo/reset re-seeds ~60 cases and resets clockOffsetHours to 0
   await runStep('Step 9: demo/reset restores ~60 cases and clockOffsetHours=0', async () => {
     const resetRes = await reqJson<{
       resetCount: number;

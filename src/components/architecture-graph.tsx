@@ -337,7 +337,6 @@ function ArchitectureGraphInner() {
     };
   }, [visibleIds, expandedIds, selectedId, activeCategory, toggleExpand]);
 
-  // Smoothly re-fit diagram whenever nodes expand/collapse or side panel opens/closes
   useEffect(() => {
     const timer = setTimeout(() => {
       fitView({ padding: 0.22, duration: 420, maxZoom: 1.05 });
@@ -345,7 +344,6 @@ function ArchitectureGraphInner() {
     return () => clearTimeout(timer);
   }, [expandedIds, selectedId, fitView]);
 
-  // Also re-fit if canvas container resizes
   useEffect(() => {
     const el = canvasWrapRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -403,7 +401,6 @@ function ArchitectureGraphInner() {
 
   return (
     <div className="w-full rounded-[24px] border border-[var(--line-strong)] bg-[var(--surface)] shadow-[var(--shadow-paper)] overflow-hidden flex flex-col">
-      {/* Docked Top Control Bar (never overlaps graph or inspector) */}
       <div className="px-4 py-3 border-b border-[var(--line)] bg-[var(--surface)] flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -472,7 +469,6 @@ function ArchitectureGraphInner() {
           </div>
         </div>
 
-        {/* Category Legend / Filter */}
         <div className="hidden xl:flex items-center gap-1">
           {(Object.keys(CATEGORY_META) as ArchCategory[]).map((cat) => {
             const meta = CATEGORY_META[cat];
@@ -499,10 +495,8 @@ function ArchitectureGraphInner() {
         </div>
       </div>
 
-      {/* Main Split Workspace: Canvas Left + Non-Overlapping Inspector Right */}
       <div className="flex flex-col lg:flex-row h-[620px] sm:h-[680px]">
         <div ref={canvasWrapRef} className="relative flex-1 min-w-0 h-full bg-[#EFEAE0]">
-          {/* Bottom Status / Helper Pill */}
           <div className="pointer-events-none absolute bottom-4 left-4 z-10 rounded-full glass-strong px-3.5 py-1.5 font-mono text-[11px] text-[var(--ink-2)]">
             {expandedIds.size === 0
               ? `Click the root node to expand · 1 of ${totalNodes} visible`
@@ -549,7 +543,6 @@ function ArchitectureGraphInner() {
           </ReactFlow>
         </div>
 
-        {/* Non-Overlapping Side Inspector Panel */}
         {selectedDef && (
           <aside
             aria-label="Component details"

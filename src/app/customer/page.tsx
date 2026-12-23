@@ -42,7 +42,6 @@ export default function CustomerPage() {
     };
   }, []);
 
-  // New case intake state
   const [newOrder, setNewOrder] = useState('ORD-91044');
   const [newName, setNewName] = useState('Kavya Menon');
   const [newItem, setNewItem] = useState('Linen Desk Chair');
@@ -89,7 +88,6 @@ export default function CustomerPage() {
 
       <main className="flex-1 pt-28 pb-24 px-6 sm:px-10">
         <div className="max-w-6xl mx-auto space-y-10">
-          {/* Masthead */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[var(--line)]">
             <div className="space-y-2">
               <h1 className="font-serif text-4xl sm:text-6xl leading-[0.98] tracking-[-0.025em] text-[var(--ink)]">
@@ -121,7 +119,6 @@ export default function CustomerPage() {
             </div>
           </div>
 
-          {/* Case Switcher Strip */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 archival-scroll">
             {cases.map((c) => {
               const active = c.id === activeCase.id && !showNewForm;
@@ -241,9 +238,7 @@ export default function CustomerPage() {
             </form>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              {/* Left Column: Live Status Dossier + 5-Party Chain */}
               <div className="lg:col-span-7 space-y-6">
-                {/* Summary Banner */}
                 <div className="rounded-[24px] bg-[var(--surface)] border border-[var(--line-strong)] p-6 sm:p-8 shadow-[var(--shadow-paper)] space-y-6">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
@@ -277,7 +272,6 @@ export default function CustomerPage() {
                     </div>
                   </div>
 
-                  {/* Plain-language Status */}
                   <div className="rounded-2xl p-5 bg-[var(--surface-2)] border border-[var(--line)] space-y-2">
                     <div className="flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
                       <span>PLAIN-LANGUAGE SUMMARY</span>
@@ -300,7 +294,6 @@ export default function CustomerPage() {
                     </div>
                   </div>
 
-                  {/* 3 Separated States */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {[
                       { label: '1. Initiated', data: activeCase.threeStates.initiated },
@@ -333,7 +326,6 @@ export default function CustomerPage() {
                   </div>
                 </div>
 
-                {/* 5-Party Chain */}
                 <div className="rounded-[24px] bg-[var(--surface)] border border-[var(--line-strong)] p-6 sm:p-8 shadow-[var(--shadow-paper)] space-y-5">
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="font-serif text-2xl text-[var(--ink)]">
@@ -381,7 +373,6 @@ export default function CustomerPage() {
                   </div>
                 </div>
 
-                {/* Real-Time Fault, Contact Routing & Calendar ETA Report */}
                 <div className="rounded-[24px] bg-[var(--surface)] border border-[var(--line-strong)] p-6 sm:p-8 shadow-[var(--shadow-paper)] space-y-4">
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="font-serif text-2xl text-[var(--ink)]">
@@ -395,7 +386,6 @@ export default function CustomerPage() {
                 </div>
               </div>
 
-              {/* Right Column: Evidence Upload & Append-Only Timeline */}
               <div className="lg:col-span-5 space-y-6">
                 <form
                   onSubmit={handleAttachEvidence}
@@ -455,7 +445,6 @@ export default function CustomerPage() {
                   )}
                 </form>
 
-                {/* Append-Only Case Audit Trail */}
                 <div className="rounded-[24px] bg-[var(--surface)] border border-[var(--line-strong)] p-6 sm:p-7 shadow-[var(--shadow-paper)] space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="font-serif text-2xl text-[var(--ink)]">Live Case Timeline</h3>

@@ -87,7 +87,6 @@ export function EmbedClient({
     }
   }, [token]);
 
-  // Refresh every 3 seconds without reloading
   useEffect(() => {
     const timer = setInterval(pollStatus, 3000);
     return () => clearInterval(timer);
@@ -249,7 +248,6 @@ export function EmbedClient({
         </div>
       </div>
 
-      {/* Status Row */}
       <div className="pt-4 border-t border-[var(--line)] space-y-2">
         <div className="flex items-center justify-between gap-4">
           <span className="font-mono text-xs uppercase tracking-[0.12em] text-[var(--ink-2)]">
@@ -313,7 +311,6 @@ export function EmbedClient({
         )}
       </div>
 
-      {/* Customer SMS / UTR Confirmation Box */}
       {!isCreditProven && (
         <form
           onSubmit={handleConfirmSubmit}
@@ -354,7 +351,6 @@ export function EmbedClient({
         </form>
       )}
 
-      {/* Return Photo Evidence Upload */}
       {!isCreditProven && (
         <form
           onSubmit={handlePhotoUpload}
@@ -469,7 +465,6 @@ export function EmbedClient({
         </form>
       )}
 
-      {/* Small 4-Event Timeline */}
       <div className="pt-4 border-t border-[var(--line)] space-y-2">
         <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
           Timeline · auto-refreshes every 3s

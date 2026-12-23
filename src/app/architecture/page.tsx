@@ -38,7 +38,6 @@ export default function ArchitecturePage() {
             </span>
           </div>
 
-          {/* Full Tech Stack Strip */}
           <div className="flex flex-wrap items-center gap-1.5">
             {FULL_STACK.map((item) => (
               <span

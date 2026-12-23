@@ -43,7 +43,6 @@ async function main() {
     config: { clockOffsetHours: 0 },
   });
 
-  // Reset bazaarnorth cases/events cleanly before seeding 15 customers, 8 sellers, ~220 orders, 60 cases
   const deleted = await repos.cases.deleteByMarketplace(marketplace.id);
   const seeded = await seedMarketplaceTrustData(repos, marketplace, new Date());
 

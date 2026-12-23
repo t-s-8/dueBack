@@ -50,7 +50,6 @@ export function CustomerResolutionPanel({
 
   return (
     <div className={compact ? 'pt-4 border-t border-[var(--line)] space-y-3.5' : 'space-y-5'}>
-      {/* 1. Real-time Fault Classification */}
       <div className="rounded-xl p-3.5 bg-[var(--surface-2)] border border-[var(--line)] space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
@@ -73,7 +72,6 @@ export function CustomerResolutionPanel({
           {report.diagnosisHeadline}
         </p>
 
-        {/* 4-Category Matrix (E-com / Seller / Gateway / Bank) */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
           {report.contactRoutes
             .filter((r) => r.id !== 'nch')
@@ -104,7 +102,6 @@ export function CustomerResolutionPanel({
         </div>
       </div>
 
-      {/* 2. Dynamic Calendar & Department Holiday Resolution Estimate */}
       <div className="rounded-xl p-3.5 bg-[var(--surface-2)] border border-[var(--line)] space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
@@ -157,7 +154,6 @@ export function CustomerResolutionPanel({
         )}
       </div>
 
-      {/* 3. Where to Contact & National Consumer Helpline (NCH 1915) */}
       <div className="rounded-xl p-3.5 bg-[var(--surface-2)] border border-[var(--line)] space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
@@ -178,7 +174,6 @@ export function CustomerResolutionPanel({
         </p>
       </div>
 
-      {/* 4. Actions Performed on Your Behalf */}
       <div className="rounded-xl p-3.5 bg-[var(--surface-2)] border border-[var(--line)] space-y-2">
         <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
           Handled automatically on your behalf

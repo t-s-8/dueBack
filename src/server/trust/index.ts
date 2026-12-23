@@ -80,7 +80,6 @@ export function computeCustomerRisk(
       ? marketplace.config.highValueInr
       : DEFAULT_HIGH_VALUE_INR;
 
-  // Group 90-day orders by customer
   const customerMap = new Map<
     string,
     {

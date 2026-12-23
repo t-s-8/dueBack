@@ -91,7 +91,6 @@ export function LandingStory() {
 
   const activeInspectorCase = cases.find((c) => c.id === inspectorCaseId) ?? flagship;
 
-  // Hero entrance after intro gate reveals
   useEffect(() => {
     const cancel = afterIntro(() => {
       if (prefersReducedMotion()) return;
@@ -113,7 +112,6 @@ export function LandingStory() {
     return cancel;
   }, []);
 
-  // Scroll cue visibility & active chapter tracking
   useEffect(() => {
     const onScroll = () => {
       setShowScrollCue(window.scrollY < window.innerHeight * 0.25);
@@ -131,7 +129,6 @@ export function LandingStory() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Subtle pointer tilt on hero protagonist dossier (desktop only)
   useEffect(() => {
     const card = heroFolioRef.current;
     if (!card || prefersReducedMotion() || window.innerWidth < 992) return;
@@ -158,7 +155,6 @@ export function LandingStory() {
     };
   }, []);
 
-  // Scrubbed timeline for Beat 2: Five Blind Parties aligning under the hairline rule
   const buildBlindChapter: Build = useCallback(({ tl, q }) => {
     const cards = q('.blind-card');
     const ruleLine = q('.align-rule');
@@ -242,7 +238,6 @@ export function LandingStory() {
     <div className="relative min-h-screen">
       <NavBar />
 
-      {/* Quiet desktop position chrome rail */}
       <aside
         aria-label="Chapter progress"
         className="position-rail hidden 2xl:flex fixed right-5 top-1/2 -translate-y-1/2 z-40 flex-col gap-3"
@@ -278,16 +273,12 @@ export function LandingStory() {
         })}
       </aside>
 
-      {/* ─────────────────────────────────────────────────────────────────────────
-          BEAT 1 · HOOK: SUNLIT CLEARINGHOUSE DESK & LIVE CASE DOSSIER
-      ───────────────────────────────────────────────────────────────────────── */}
       <section
         id="hero"
         data-bg="paper"
         className="relative min-h-[100svh] pt-28 pb-16 px-6 sm:px-10 flex flex-col justify-between overflow-x-clip"
       >
         <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center my-auto">
-          {/* Left: Editorial Statement & Primary Actions */}
           <div className="lg:col-span-6 space-y-7">
             <h1
               ref={heroTitleRef}
@@ -306,7 +297,6 @@ export function LandingStory() {
                 a deadline.
               </p>
 
-              {/* Hero Front-Door Command & Prompt Box */}
               <div className="rounded-[20px] bg-[var(--surface)] border border-[var(--line-strong)] shadow-[var(--shadow-paper)] overflow-hidden">
                 <form onSubmit={handleHeroPromptSubmit} className="p-4 sm:p-5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -364,7 +354,6 @@ export function LandingStory() {
                   )}
                 </form>
 
-                {/* CLI Integration Command Strip */}
                 <div className="px-4 sm:px-5 py-3 bg-[var(--surface-2)] border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="font-mono text-[11px] text-[var(--accent)] font-medium">$</span>
@@ -415,13 +404,11 @@ export function LandingStory() {
             </div>
           </div>
 
-          {/* Right: Protagonist — The Live Case Dossier Folio */}
           <div className="lg:col-span-6">
             <div
               ref={heroFolioRef}
               className="relative rounded-[24px] bg-[var(--surface)] border border-[var(--line-strong)] shadow-[var(--shadow-lift)] overflow-hidden"
             >
-              {/* Top Dossier Header Strip */}
               <div className="px-6 py-4 bg-[var(--surface-2)] border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <IconDossier size={18} active className="text-[var(--accent)]" />
@@ -434,7 +421,6 @@ export function LandingStory() {
                 </span>
               </div>
 
-              {/* Order Summary & Amount */}
               <div className="p-6 sm:p-7 space-y-6">
                 <div className="flex items-start justify-between gap-4">
                   <div>
@@ -455,7 +441,6 @@ export function LandingStory() {
                   </div>
                 </div>
 
-                {/* 3 Separated States Strip */}
                 <div className="grid grid-cols-3 gap-2.5">
                   {[
                     {
@@ -499,10 +484,8 @@ export function LandingStory() {
                   ))}
                 </div>
 
-                {/* Perforated rule */}
                 <div className="h-3 -mx-7 perforation opacity-85" aria-hidden="true" />
 
-                {/* Detected Break & Holding Party */}
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent-ink)]">
@@ -517,7 +500,6 @@ export function LandingStory() {
                   </p>
                 </div>
 
-                {/* Bottom Action Bar inside Dossier */}
                 <div className="pt-2 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-xs text-[var(--ink-2)]">
                     <IconDeadline size={16} className="text-[var(--amber)]" />
@@ -542,7 +524,6 @@ export function LandingStory() {
           </div>
         </div>
 
-        {/* True Corner Captions + First-Screen Scroll Cue */}
         <div className="max-w-7xl mx-auto w-full pt-8 flex items-center justify-between gap-4 text-[11px] font-mono text-[var(--ink-3)]">
           <span>SINGLE SOURCE OF TRUTH · 5-PARTY LEDGER</span>
           <button
@@ -559,9 +540,6 @@ export function LandingStory() {
         </div>
       </section>
 
-      {/* ─────────────────────────────────────────────────────────────────────────
-          REAL PROBLEM EVIDENCE: ACTUAL MARKETPLACE SCREENSHOTS
-      ───────────────────────────────────────────────────────────────────────── */}
       <section
         id="real-evidence"
         data-bg="paper"
@@ -634,9 +612,6 @@ export function LandingStory() {
         </div>
       </section>
 
-      {/* ─────────────────────────────────────────────────────────────────────────
-          BEAT 2 · TENSION: THE FIVE BLIND PARTIES (DESKTOP SCRUBBED CHAPTER)
-      ───────────────────────────────────────────────────────────────────────── */}
       <div className="hidden md:block">
         <Chapter
           id="blind-chain"
@@ -669,7 +644,6 @@ export function LandingStory() {
                 </p>
               </div>
 
-              {/* Alignment track & 5 party cards */}
               <div className="relative py-6">
                 <div
                   className="align-rule absolute top-1/2 inset-x-0 h-px bg-[var(--accent)] opacity-75"
@@ -760,7 +734,6 @@ export function LandingStory() {
         />
       </div>
 
-      {/* Mobile version of Beat 2 (clean vertical stack, zero squashing) */}
       <section
         id="blind-chain-mobile"
         className="md:hidden ledger-desk-dark text-[var(--ink-on-dark)] py-20 px-6 space-y-8"
@@ -809,9 +782,6 @@ export function LandingStory() {
         </div>
       </section>
 
-      {/* ─────────────────────────────────────────────────────────────────────────
-          BEAT 3 · THE TURN: THREE STATES NEVER MERGED & THE FOUR BREAKS
-      ───────────────────────────────────────────────────────────────────────── */}
       <section id="three-states" data-bg="paper" className="py-24 sm:py-32 px-6 sm:px-10">
         <div className="max-w-7xl mx-auto space-y-16">
           <div className="max-w-4xl space-y-6" data-reveal>
@@ -829,7 +799,6 @@ export function LandingStory() {
             </p>
           </div>
 
-          {/* Interactive 4 Breaks Selector + 3-State Separation Proof */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start" data-reveal>
             <div className="lg:col-span-5 space-y-3">
               {(Object.keys(BREAK_META) as BreakType[]).map((key, idx) => {
@@ -882,7 +851,6 @@ export function LandingStory() {
                 </span>
               </div>
 
-              {/* Live 3-State Separation Diagram */}
               <div className="space-y-4">
                 {[
                   {
@@ -943,9 +911,6 @@ export function LandingStory() {
         </div>
       </section>
 
-      {/* ─────────────────────────────────────────────────────────────────────────
-          BEAT 4 · PROOF BY DOING: INTERACTIVE RS 4,999 CASE FILE WORKBENCH
-      ───────────────────────────────────────────────────────────────────────── */}
       <section
         id="live-proof"
         data-bg="paper"
@@ -986,7 +951,6 @@ export function LandingStory() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8" data-reveal>
-            {/* Left: Evidence Tester + One-Action Escalation */}
             <div className="lg:col-span-6 rounded-[24px] bg-[var(--surface)] border border-[var(--line-strong)] p-6 sm:p-8 shadow-[var(--shadow-paper)] space-y-6">
               <div className="flex items-center justify-between gap-3 pb-4 border-b border-[var(--line)]">
                 <div className="flex items-center gap-2.5">
@@ -1088,7 +1052,6 @@ export function LandingStory() {
               </p>
             </div>
 
-            {/* Right: Live Drafted Escalation & Append-Only Event Trail */}
             <div className="lg:col-span-6 rounded-[24px] bg-[var(--surface)] border border-[var(--line-strong)] p-6 sm:p-8 shadow-[var(--shadow-paper)] flex flex-col justify-between gap-6">
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-3 pb-4 border-b border-[var(--line)]">
@@ -1146,9 +1109,6 @@ export function LandingStory() {
         </div>
       </section>
 
-      {/* ─────────────────────────────────────────────────────────────────────────
-          BEAT 5 · DEPTH: DETERMINISTIC ENGINE & AI BOUNDARY
-      ───────────────────────────────────────────────────────────────────────── */}
       <section id="deterministic" data-bg="paper" className="py-24 sm:py-32 px-6 sm:px-10 border-t border-[var(--line)]">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
           <div className="lg:col-span-5 space-y-5" data-reveal>
@@ -1215,9 +1175,6 @@ export function LandingStory() {
         </div>
       </section>
 
-      {/* ─────────────────────────────────────────────────────────────────────────
-          BEAT 6 · TRUST: OFFICIAL GRIEVANCE SCALE, REAL VS MOCKED & PILOT METRICS
-      ───────────────────────────────────────────────────────────────────────── */}
       <section
         id="scale-trust"
         data-bg="paper"
@@ -1262,7 +1219,6 @@ export function LandingStory() {
             </div>
           </div>
 
-          {/* Transparent Real vs Mocked + Pilot Metrics */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8" data-reveal>
             <div className="lg:col-span-6 rounded-[24px] bg-[var(--surface)] border border-[var(--line-strong)] p-7 space-y-5">
               <div className="flex items-center gap-2.5">
@@ -1315,7 +1271,6 @@ export function LandingStory() {
             </div>
           </div>
 
-          {/* Pricing Hypothesis Ticket */}
           <div
             className="rounded-[26px] bg-[var(--surface)] border border-[var(--line-strong)] p-7 sm:p-9 shadow-[var(--shadow-paper)]"
             data-reveal
@@ -1344,7 +1299,6 @@ export function LandingStory() {
             </div>
           </div>
 
-          {/* Beat 7 · Closing Dual Invitation */}
           <div
             className="rounded-[28px] bg-[var(--surface-2)] border border-[var(--line-strong)] p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8"
             data-reveal

@@ -1,11 +1,5 @@
 import type { SVGProps } from 'react';
 
-/*
- * Dueback custom SVG icon set — drawn in one archival clearinghouse hand.
- * 24×24 grid · 1.4px stroke · round caps/joins · currentColor · characterful open gaps & off-register washes.
- * Zero external icon libraries.
- */
-
 type IconProps = SVGProps<SVGSVGElement> & { active?: boolean; size?: number };
 
 const base = (size = 20, rest: SVGProps<SVGSVGElement>) => ({
@@ -21,7 +15,6 @@ const base = (size = 20, rest: SVGProps<SVGSVGElement>) => ({
   ...rest,
 });
 
-/** Dueback engraved mark: five-party hairline folio with a central alignment notch. */
 export function DuebackMark({ size = 28, className }: { size?: number; className?: string }) {
   return (
     <svg
@@ -48,7 +41,6 @@ export function DuebackMark({ size = 28, className }: { size?: number; className
   );
 }
 
-/** Open circle check at one o'clock — verified credit or rule match. */
 export function IconVerifiedSeal({ active, size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -59,7 +51,6 @@ export function IconVerifiedSeal({ active, size, ...rest }: IconProps) {
   );
 }
 
-/** Archival loupe with offset lens highlight — inspecting a break. */
 export function IconLoupe({ active, size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -71,7 +62,6 @@ export function IconLoupe({ active, size, ...rest }: IconProps) {
   );
 }
 
-/** Folio dossier with folded corner and ledger lines. */
 export function IconDossier({ active, size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -83,7 +73,6 @@ export function IconDossier({ active, size, ...rest }: IconProps) {
   );
 }
 
-/** Split rail break — two ledger tracks that fail to meet. */
 export function IconBreak({ active, size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -94,7 +83,6 @@ export function IconBreak({ active, size, ...rest }: IconProps) {
   );
 }
 
-/** Clearinghouse stamp with handle & base plate. */
 export function IconStamp({ active, size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -106,7 +94,6 @@ export function IconStamp({ active, size, ...rest }: IconProps) {
   );
 }
 
-/** Deadline hourglass / SLA clock with an open rim. */
 export function IconDeadline({ active, size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -118,7 +105,6 @@ export function IconDeadline({ active, size, ...rest }: IconProps) {
   );
 }
 
-/** Softly curved arrow shaft. */
 export function IconArrow({ size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -128,7 +114,6 @@ export function IconArrow({ size, ...rest }: IconProps) {
   );
 }
 
-/** Diagonal external/open folio arrow. */
 export function IconArrowUpRight({ size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -138,7 +123,6 @@ export function IconArrowUpRight({ size, ...rest }: IconProps) {
   );
 }
 
-/** Evidence upload tray with rising receipt sheet. */
 export function IconUploadReceipt({ active, size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -150,7 +134,6 @@ export function IconUploadReceipt({ active, size, ...rest }: IconProps) {
   );
 }
 
-/** Five-party rail linkage icon. */
 export function IconChain({ active, size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -164,7 +147,6 @@ export function IconChain({ active, size, ...rest }: IconProps) {
   );
 }
 
-/** Bank / ledger columns with pediment hairline. */
 export function IconBank({ active, size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -176,7 +158,6 @@ export function IconBank({ active, size, ...rest }: IconProps) {
   );
 }
 
-/** Export / download dossier sheet. */
 export function IconExport({ size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -187,7 +168,6 @@ export function IconExport({ size, ...rest }: IconProps) {
   );
 }
 
-/** Reset / return arrow with open tail. */
 export function IconReset({ size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -197,7 +177,6 @@ export function IconReset({ size, ...rest }: IconProps) {
   );
 }
 
-/** Storefront awning & window. */
 export function IconStore({ active, size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -210,7 +189,6 @@ export function IconStore({ active, size, ...rest }: IconProps) {
   );
 }
 
-/** Plus / expand glyph. */
 export function IconPlus({ size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -219,7 +197,6 @@ export function IconPlus({ size, ...rest }: IconProps) {
   );
 }
 
-/** Minus / collapse glyph. */
 export function IconMinus({ size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>
@@ -228,7 +205,6 @@ export function IconMinus({ size, ...rest }: IconProps) {
   );
 }
 
-/** Close X glyph. */
 export function IconClose({ size, ...rest }: IconProps) {
   return (
     <svg {...base(size, rest)}>

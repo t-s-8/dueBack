@@ -56,7 +56,6 @@ export default function ConsolePage() {
     cases.find((c) => c.id === selectedId) ??
     cases[0];
 
-  // Operations breakdowns computed from live cases
   const opsSummary = useMemo(() => {
     const byBreak: Record<BreakType, number> = {
       paid_not_credited: 0,
@@ -93,7 +92,6 @@ export default function ConsolePage() {
 
       <main className="flex-1 pt-28 pb-24 px-6 sm:px-10">
         <div className="max-w-7xl mx-auto space-y-8">
-          {/* Masthead & Mode Switcher */}
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-[var(--line)]">
             <div className="space-y-2">
               <h1 className="font-serif text-4xl sm:text-5xl leading-[1.02] tracking-[-0.025em] text-[var(--ink)]">
@@ -107,7 +105,6 @@ export default function ConsolePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {/* Segmented Tab Switcher */}
               <div className="inline-flex p-1 rounded-xl glass-inset">
                 <button
                   type="button"
@@ -159,7 +156,6 @@ export default function ConsolePage() {
 
           {tab === 'agent' ? (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              {/* Left Queue Column */}
               <div className="lg:col-span-4 space-y-4">
                 <div className="flex flex-wrap gap-1.5">
                   {(
@@ -254,10 +250,8 @@ export default function ConsolePage() {
                 </div>
               </div>
 
-              {/* Right Case Workbench */}
               <div className="lg:col-span-8 space-y-6">
                 <div className="rounded-[24px] bg-[var(--surface)] border border-[var(--line-strong)] p-6 sm:p-8 shadow-[var(--shadow-paper)] space-y-6">
-                  {/* Top Header */}
                   <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-[var(--line)]">
                     <div>
                       <div className="flex items-center gap-2 font-mono text-xs text-[var(--ink-3)]">
@@ -291,7 +285,6 @@ export default function ConsolePage() {
                     </div>
                   </div>
 
-                  {/* Deterministic Break & Rule Box */}
                   <div className="rounded-2xl p-5 bg-[var(--surface-2)] border border-[var(--line-strong)] space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -313,7 +306,6 @@ export default function ConsolePage() {
                     </div>
                   </div>
 
-                  {/* Side-by-Side Evidence */}
                   <div className="space-y-3">
                     <h3 className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--ink-3)]">
                       Verified Evidence &amp; Extraction Trail
@@ -338,7 +330,6 @@ export default function ConsolePage() {
                     </div>
                   </div>
 
-                  {/* One-Action Escalation + Credit Confirmation Controls */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-[var(--line)]">
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
@@ -427,7 +418,6 @@ export default function ConsolePage() {
               </div>
             </div>
           ) : (
-            /* Operations Intelligence Tab */
             <div className="space-y-8">
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
@@ -451,7 +441,6 @@ export default function ConsolePage() {
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                {/* Breakdown by Break Type */}
                 <div className="lg:col-span-6 rounded-[24px] bg-[var(--surface)] border border-[var(--line-strong)] p-7 space-y-5">
                   <h2 className="font-serif text-2xl text-[var(--ink)]">
                     Queue by Break Type (Synthetic Set)
@@ -482,7 +471,6 @@ export default function ConsolePage() {
                   </div>
                 </div>
 
-                {/* Holding Parties & Pilot Targets */}
                 <div className="lg:col-span-6 rounded-[24px] bg-[var(--surface)] border border-[var(--line-strong)] p-7 space-y-5">
                   <h2 className="font-serif text-2xl text-[var(--ink)]">
                     Parties Holding Funds &amp; Pilot Targets

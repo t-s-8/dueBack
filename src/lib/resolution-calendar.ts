@@ -263,7 +263,6 @@ function classifyIssueOrigin(
     };
   }
 
-  // breakType === 'none' healthy in-progress flow
   if (c.threeStates.processed.done) {
     return {
       issueOrigin: 'bank_issue',
@@ -448,7 +447,6 @@ export function buildCustomerResolutionReport(
     },
   ];
 
-  // Calendar-aware expected resolution calculation
   const baseWorkingDays =
     typeof c.ruleMatch.deadlineHours === 'number' && c.ruleMatch.deadlineHours > 0
       ? Math.max(1, Math.ceil(c.ruleMatch.deadlineHours / 24))
@@ -483,11 +481,9 @@ export function buildCustomerResolutionReport(
     };
   }
 
-  // Estimate remaining working days dynamically from status + progress + calendar
   const rawCreatedMs = Date.parse(c.createdAt);
   const createdDate = Number.isNaN(rawCreatedMs) ? now : new Date(rawCreatedMs);
 
-  // Count working days already elapsed between createdDate and now
   let elapsedWorkingDays = 0;
   let cursorMs = createdDate.getTime() + DAY_MS;
   const maxLoopGuard = 30;
@@ -511,7 +507,6 @@ export function buildCustomerResolutionReport(
     remainingWorkingDays = Math.max(1, baseWorkingDays - elapsedWorkingDays);
   }
 
-  // Project forward day-by-day skipping Sundays, 2nd/4th Saturdays, & bank/dept holidays
   const skippedHolidays: CalendarHolidaySkip[] = [];
   if (todayInfo.skip) {
     skippedHolidays.push(todayInfo.skip);

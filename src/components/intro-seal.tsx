@@ -4,12 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { gsap } from '@/motion/gsap';
 import { finishIntro, lockScroll, revealIntro } from '@/motion/intro-gate';
 
-/**
- * Clearinghouse intro loader:
- * Plays once per session, draws the five-party alignment mark like an engraver's plate,
- * flips the status line ("Assembling ledger" -> "Trail aligned."), and opens a radial
- * aperture to reveal the sunlit paper desk behind it.
- */
 export function IntroSeal() {
   const root = useRef<HTMLDivElement>(null);
   const frameRef = useRef<SVGRectElement>(null);

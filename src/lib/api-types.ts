@@ -143,7 +143,6 @@ export interface RiskRow {
   reasons: string[];
 }
 
-/* ── API Request / Response Contracts ───────────────────────────────────── */
 
 export interface ApiErrorBody {
   code: string;

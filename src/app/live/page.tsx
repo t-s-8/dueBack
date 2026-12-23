@@ -485,7 +485,6 @@ export default function LiveConsolePage() {
             </section>
           ) : (
             <div className="space-y-5">
-              {/* Tab Bar & Controls */}
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-[20px] glass p-3 sm:p-4">
                 <div className="inline-flex items-center gap-1 rounded-xl p-1 glass-inset self-start">
                   <button
@@ -732,7 +731,6 @@ export default function LiveConsolePage() {
                 )
               ) : (
                 <section className="space-y-5">
-                  {/* KPI Strip */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <div className="rounded-[18px] glass p-4 space-y-1">
                       <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-3)]">
