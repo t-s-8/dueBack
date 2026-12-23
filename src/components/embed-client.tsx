@@ -1,9 +1,26 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import type { EvidenceResult } from '@/lib/api-types';
 import { formatInr } from '@/lib/dueback-engine';
 import type { CustomerResolutionReport } from '@/lib/resolution-calendar';
 import { CustomerResolutionPanel } from '@/components/customer-resolution-report';
+
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('Could not read the selected image file.'));
+    reader.readAsDataURL(file);
+  });
+}
 
 export interface EmbedRefundPayload {
   id: string;
@@ -49,6 +66,10 @@ export function EmbedClient({
   const [smsInput, setSmsInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [selectedPhoto, setSelectedPhoto] = useState<File | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoResult, setPhotoResult] = useState<EvidenceResult | null>(null);
 
   const pollStatus = useCallback(async () => {
     try {
@@ -103,6 +124,76 @@ export function EmbedClient({
       setFeedback({ ok: false, text: 'Could not reach Dueback verification.' });
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    setPhotoError(null);
+    const file = e.target.files?.[0] ?? null;
+    if (!file) {
+      setSelectedPhoto(null);
+      return;
+    }
+    if (!ALLOWED_IMAGE_MIMES.has(file.type.toLowerCase())) {
+      setSelectedPhoto(null);
+      setPhotoError('Please choose a JPEG, PNG, or WebP image.');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setSelectedPhoto(null);
+      setPhotoError('Return photo must be 3 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
+    setSelectedPhoto(file);
+  }
+
+  async function handlePhotoUpload(e: React.FormEvent) {
+    e.preventDefault();
+    if (!refund || !selectedPhoto || uploadingPhoto) return;
+
+    setUploadingPhoto(true);
+    setPhotoError(null);
+
+    try {
+      const imageBase64 = await readFileAsBase64(selectedPhoto);
+      const res = await fetch(
+        `/api/v1/embed/cases/${encodeURIComponent(refund.id)}/evidence`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            type: 'return_photo',
+            imageBase64,
+            mimeType: selectedPhoto.type,
+            fileName: selectedPhoto.name,
+          }),
+        }
+      );
+
+      const data = (await res.json()) as {
+        evidence?: EvidenceResult;
+        error?: { message?: string };
+      };
+
+      if (!res.ok || !data.evidence) {
+        setPhotoError(data.error?.message ?? `Evidence upload failed (HTTP ${res.status}).`);
+        return;
+      }
+
+      setPhotoResult(data.evidence);
+      setSelectedPhoto(null);
+      const inputEl = document.getElementById('embed-photo-input') as HTMLInputElement | null;
+      if (inputEl) inputEl.value = '';
+      void pollStatus();
+    } catch {
+      setPhotoError('Could not upload return photo to Dueback.');
+    } finally {
+      setUploadingPhoto(false);
     }
   }
 
@@ -259,6 +350,121 @@ export function EmbedClient({
             >
               {feedback.text}
             </p>
+          )}
+        </form>
+      )}
+
+      {/* Return Photo Evidence Upload */}
+      {!isCreditProven && (
+        <form
+          onSubmit={handlePhotoUpload}
+          className="pt-4 border-t border-[var(--line)] space-y-2.5"
+        >
+          <label
+            htmlFor="embed-photo-input"
+            className="block text-xs font-medium text-[var(--ink)]"
+          >
+            Upload return photo evidence
+          </label>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              id="embed-photo-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handlePhotoSelect}
+              className="flex-1 min-w-0 h-10 px-2.5 py-2 rounded-xl glass-inset font-mono text-[11px] text-[var(--ink)] file:mr-2.5 file:px-2.5 file:py-0.5 file:rounded-md file:border-0 file:bg-[var(--ink)] file:text-[var(--page)] file:text-[11px] file:font-medium file:cursor-pointer"
+            />
+            <button
+              type="submit"
+              disabled={!selectedPhoto || uploadingPhoto}
+              className="px-4 h-10 rounded-[10px] bg-[var(--ink)] text-[var(--page)] text-xs font-medium hover:bg-[var(--accent)] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            >
+              {uploadingPhoto ? 'Analyzing…' : 'Check photo'}
+            </button>
+          </div>
+          {photoError && (
+            <p
+              role="alert"
+              className="text-xs font-mono"
+              style={{ color: 'var(--accent-ink)' }}
+            >
+              {photoError}
+            </p>
+          )}
+          {photoResult && (
+            <div
+              role="status"
+              className="rounded-xl p-3 border space-y-2 text-xs"
+              style={
+                photoResult.signal === 'photo_match'
+                  ? {
+                      background: 'var(--sage-soft)',
+                      borderColor: 'rgba(42, 107, 79, 0.28)',
+                    }
+                  : {
+                      background: 'var(--accent-soft)',
+                      borderColor: 'var(--accent-border)',
+                    }
+              }
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className="font-mono text-[11px] font-medium"
+                  style={{
+                    color:
+                      photoResult.signal === 'photo_match'
+                        ? 'var(--sage)'
+                        : 'var(--accent-ink)',
+                  }}
+                >
+                  {photoResult.signal}
+                </span>
+                <span className="font-mono text-[11px] text-[var(--ink-2)] tabular-nums">
+                  {Math.round(photoResult.confidence * 100)}% confidence
+                </span>
+              </div>
+
+              {photoResult.summary && (
+                <p className="text-[11px] leading-relaxed text-[var(--ink)]">
+                  {photoResult.summary}
+                </p>
+              )}
+
+              {photoResult.matchedProductAttributes &&
+                photoResult.matchedProductAttributes.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-3)]">
+                      Matched attributes
+                    </p>
+                    <ul className="list-disc list-inside space-y-0.5 text-[11px] text-[var(--ink)]">
+                      {photoResult.matchedProductAttributes.map((attr, idx) => (
+                        <li key={`${attr}-${idx}`}>{attr}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+              {photoResult.discrepancies && photoResult.discrepancies.length > 0 && (
+                <div className="space-y-1">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-3)]">
+                    Discrepancies
+                  </p>
+                  <ul
+                    className="list-disc list-inside space-y-0.5 text-[11px]"
+                    style={{ color: 'var(--accent-ink)' }}
+                  >
+                    {photoResult.discrepancies.map((item, idx) => (
+                      <li key={`${item}-${idx}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <p className="font-mono text-[10px] text-[var(--ink-3)]">
+                Analyzed by {photoResult.provider}
+                {photoResult.model ? ` · ${photoResult.model}` : ''}
+              </p>
+            </div>
           )}
         </form>
       )}
